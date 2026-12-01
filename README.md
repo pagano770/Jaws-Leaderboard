@@ -21,7 +21,7 @@ For a separate board per class period, add `?class=` to both links, for example 
 - Saves each squeeze automatically. When the force passes the threshold (2 N by default), the page tracks the peak and saves it when the jaw lets go.
 - Ranks teams three ways:
   - **Strongest bite:** each team's single best squeeze
-  - **By orientation:** average force for every muscle orientation (A–G) and alternate jaw, plus a class average that shows which orientation works best
+  - **By orientation:** average force for every generic jaw orientation (A–G) and the human and cat jaws, plus a class average that shows which orientation works best
   - **Calculated vs. measured:** how close each team's moment-equation prediction came to the load cell
 - Up to 10 teams, which can name themselves from the station page.
 - Updates live on every screen through a free Firebase database.
