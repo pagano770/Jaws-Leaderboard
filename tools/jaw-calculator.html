@@ -37,6 +37,8 @@ h2 { font-size: 1.15rem; margin: 0 0 8px; }
 .note-ex { font-style: italic; color: var(--muted); font-size: .88rem; margin: 0; }
 .settings { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px 16px; margin-bottom: 14px; }
 [hidden] { display: none !important; }
+.fixedjaw .bestcol { display: none; }
+.fixedjaw .charts { grid-template-columns: minmax(0, 1fr); }
 .settings label { display: flex; flex-direction: column; gap: 3px; font-size: .85rem; color: var(--muted); }
 input, select { font-size: .92rem; padding: 5px 7px; border: 1px solid var(--line); border-radius: 3px; background: var(--bg); color: var(--ink); min-width: 0; }
 input[type=number] { font-variant-numeric: tabular-nums; }
@@ -94,7 +96,7 @@ canvas { display: block; width: 100%; height: 100%; }
   <a class="back" href="../guide.html">← JAWS Project</a>
   <header>
     <h1>Jaw Force Calculator</h1>
-    <p>Enter your jaw measurements for each muscle orientation. The page uses the moment equation to predict the load cell force, works out the uncertainty and the best muscle angle, and compares the prediction with your squeezes. Your numbers are kept in this browser until you clear them.</p>
+    <p>Pick your jaw first. The generic jaw lets you move the muscle angle, so it has orientations A–G; the human and cat jaws have fixed muscle positions, so they have one row. Enter your jaw measurements. The page uses the moment equation to predict the load cell force, works out the uncertainty and the best muscle angle, and compares the prediction with your squeezes. Your numbers are kept in this browser until you clear them.</p>
   <p class="howto"><a href="https://drive.google.com/file/d/1Opzebr57eLpjEqtTshrPqxRlIau0_ySk/view?usp=sharing" target="_blank" rel="noopener">How to use this page</a> (step-by-step guide in Google Drive, Rowan sign-in needed)</p>
   </header>
 
@@ -104,6 +106,7 @@ canvas { display: block; width: 100%; height: 100%; }
     <h2>1. Jaw setup</h2>
     <div class="settings">
       <label>Team name<input type="text" id="team" maxlength="24"></label>
+      <label>Jaw<select id="jaw"><option value="generic">Generic (muscle angle can move, A–G)</option><option value="human">Human</option><option value="cat">Cat</option></select></label>
       <label>Muscle force<select id="mode"><option value="1">Sum of both muscles</option><option value="2">Average of both muscles</option></select></label>
       <label hidden>Muscle model<select id="mm"><option value="measured">From the Muscle Characterization page</option></select></label>
       <label id="aLbl">Muscle coefficient a (N/mm)<input type="number" id="a" step="0.1"></label>
@@ -120,7 +123,7 @@ canvas { display: block; width: 100%; height: 100%; }
     <p class="hint" id="geoHint">All distances in mm, measured from your free-body diagram. θ is how far the muscle tilts from vertical. R_MX and R_MY are the sideways and up-down distances from the hinge to where the muscle pulls, and R_LC is the distance from the hinge to the load cell. b is how much each muscle shortens with no load, and x is how much it shortens while pressing the load cell. Measured squeezes are in newtons, separated by commas.</p>
     <div class="table-scroll">
       <table id="geo">
-        <thead><tr><th>Orientation</th><th>θ<small>deg</small></th><th>R_MX<small>mm</small></th><th>R_MY<small>mm</small></th><th>R_LC<small>mm</small></th><th class="bcol">b1<small>mm</small></th><th class="bcol">b2<small>mm</small></th><th>x1<small>mm</small></th><th>x2<small>mm</small></th><th class="pcol">Pressure<small>psi</small></th><th>Measured squeezes<small>N, e.g. 9.1, 9.6</small></th></tr></thead>
+        <thead><tr><th id="geoFirst">Orientation</th><th>θ<small>deg</small></th><th>R_MX<small>mm</small></th><th>R_MY<small>mm</small></th><th>R_LC<small>mm</small></th><th class="bcol">b1<small>mm</small></th><th class="bcol">b2<small>mm</small></th><th>x1<small>mm</small></th><th>x2<small>mm</small></th><th class="pcol">Pressure<small>psi</small></th><th>Measured squeezes<small>N, e.g. 9.1, 9.6</small></th></tr></thead>
         <tbody></tbody>
       </table>
     </div>
@@ -136,7 +139,7 @@ canvas { display: block; width: 100%; height: 100%; }
     <h2>2. Results</h2>
     <div class="table-scroll">
       <table id="res">
-        <thead><tr><th>Orientation</th><th>F_M<small>N</small></th><th>Torque<small>N·mm</small></th><th>Calculated F_LC<small>N</small></th><th>Measured<small>mean ± SD (n)</small></th><th>% error</th><th>Within 2σ?</th><th>Best θ<small>deg</small></th><th>F_LC at best θ<small>N</small></th></tr></thead>
+        <thead><tr><th id="resFirst">Orientation</th><th>F_M<small>N</small></th><th>Torque<small>N·mm</small></th><th>Calculated F_LC<small>N</small></th><th>Measured<small>mean ± SD (n)</small></th><th>% error</th><th>Within 2σ?</th><th class="bestcol">Best θ<small>deg</small></th><th class="bestcol">F_LC at best θ<small>N</small></th></tr></thead>
         <tbody></tbody>
       </table>
     </div>
@@ -156,7 +159,7 @@ canvas { display: block; width: 100%; height: 100%; }
       <div class="legend"><span><i style="background:var(--air)"></i>Calculated (± uncertainty)</span><span><i style="background:var(--gold);outline:1px solid var(--gold-dk)"></i>Measured (mean ± SD)</span></div>
       <div class="chart-wrap"><canvas id="cBars" aria-label="Calculated and measured force for each orientation"></canvas></div>
     </div>
-    <div class="panel">
+    <div class="panel" id="angPanel">
       <h2>Force vs. muscle angle, orientation <span id="angOri">A</span></h2>
       <p class="hint">Takes the orientation picked in section 3 and asks: if only the muscle's tilt changed, what force would the model predict? The dot is your measured angle and the star is the angle that gives the most force. No test data goes into this graph.</p>
       <div class="legend"><span><i style="background:var(--air);height:3px;vertical-align:3px"></i>Predicted F_LC</span><span>● your angle</span><span>★ best angle</span></div>
@@ -167,7 +170,7 @@ canvas { display: block; width: 100%; height: 100%; }
   <section class="panel">
     <div class="math-head">
       <h2 style="margin:0">3. Show the math</h2>
-      <label style="font-size:.9rem">Orientation <select id="mathOri"></select></label>
+      <label style="font-size:.9rem" id="mathOriLbl">Orientation <select id="mathOri"></select></label>
     </div>
     <div class="math" id="math"></div>
   </section>
@@ -176,7 +179,7 @@ canvas { display: block; width: 100%; height: 100%; }
     <h2>4. Pressure for a target force <small style="font-weight:normal;color:var(--muted)">(Challenge 1)</small></h2>
     <p class="hint">Works the model backward: the bite force you were given, at your orientation, turned into the pressure you need, with a range from your measurement uncertainties. Needs the measured muscle model.</p>
     <div class="lb">
-      <label>Orientation<select id="tOri"></select></label>
+      <label id="tOriLbl">Orientation<select id="tOri"></select></label>
       <label>Target force at the load cell (N)<input type="number" id="tF" value="15" step="0.5" min="0"></label>
     </div>
     <div class="math" id="tOut"></div>
@@ -200,7 +203,12 @@ canvas { display: block; width: 100%; height: 100%; }
 <script>
 (function () {
   const $ = id => document.getElementById(id);
-  const LABELS = ["A", "B", "C", "D", "E", "F", "G"];
+  const LABELS = ["A", "B", "C", "D", "E", "F", "G", "Human", "Cat"];
+  const IDS = ["A", "B", "C", "D", "E", "F", "G", "ALT1", "ALT2"]; // config ids on the scoreboard
+  const JAWOF = ["generic", "generic", "generic", "generic", "generic", "generic", "generic", "human", "cat"];
+  const JAWNAME = { generic: "Generic jaw", human: "Human jaw", cat: "Cat jaw" };
+  const shown = i => JAWOF[i] === (D.jaw || "generic");
+  const fixedJaw = () => D.jaw === "human" || D.jaw === "cat";
   const DB_URL = "https://jaws-leaderboard-default-rtdb.firebaseio.com";
   const STORE = "jaw-calculator-v1";
   const QN = ["θ", "R_MX", "R_MY", "R_LC", "b1", "b2", "x1", "x2"];
@@ -214,22 +222,27 @@ canvas { display: block; width: 100%; height: 100%; }
       team: "Example team", mode: 1, a: -1.6, sL: 0.5, sA: 1.0, sT: 2.0, isExample: true,
       geom: [[5, 22, 12, 95, 25, 24, 15, 16], [8, 26, 12, 95, 25, 24, 14, 14], [10, 34, 12, 95, 25, 24, 13, 14],
              [30, 18, 14, 95, 25, 24, 17, 17], [20, 28, 16, 95, 25, 24, 14, 15], [12, 31, 14, 95, 25, 24, 12, 13],
-             [18, 25, 15, 95, 25, 24, 15, 15]],
-      meas: [[4.4, 4.6, 4.5], [5.7, 6.1, 6.0], [8.4, 8.6, 8.5], [4.0, 4.1, 4.6], [7.7, 7.7, 7.3], [7.8, 7.9, 8.0], []],
-      mm: "measured", press: [25, 25, 25, 25, 25, 25, 25], sP: 0.5, mdl: storedModel() || EX_MODEL
+             [18, 25, 15, 95, 25, 24, 15, 15], [14, 24, 13, 90, 25, 24, 14, 15], [22, 20, 15, 70, 25, 24, 15, 16]],
+      meas: [[4.4, 4.6, 4.5], [5.7, 6.1, 6.0], [8.4, 8.6, 8.5], [4.0, 4.1, 4.6], [7.7, 7.7, 7.3], [7.8, 7.9, 8.0], [], [6.9, 7.2, 7.0], []],
+      mm: "measured", press: [25, 25, 25, 25, 25, 25, 25, 25, 25], sP: 0.5, jaw: D && D.jaw || "generic", mdl: storedModel() || EX_MODEL
     };
   }
   function blank() {
     return { team: "", mode: 1, a: -1.6, sL: 0.5, sA: 1.0, sT: 2.0, isExample: false,
-             geom: LABELS.map(() => Array(8).fill(NaN)), meas: LABELS.map(() => []), mm: "measured", press: LABELS.map(() => NaN), sP: 0.5, mdl: D ? D.mdl : null };
+             geom: LABELS.map(() => Array(8).fill(NaN)), meas: LABELS.map(() => []), mm: "measured", press: LABELS.map(() => NaN), sP: 0.5, jaw: D && D.jaw || "generic", mdl: D ? D.mdl : null };
   }
   let D;
   try { D = JSON.parse(localStorage.getItem(STORE)); } catch (e) { D = null; }
   if (!D || !Array.isArray(D.geom)) D = example();
   D.geom = D.geom.map(r => r.map(v => v === null ? NaN : v));
+  while (D.geom.length < LABELS.length) D.geom.push(Array(8).fill(NaN));
+  if (!Array.isArray(D.meas)) D.meas = [];
+  while (D.meas.length < LABELS.length) D.meas.push([]);
+  if (!JAWNAME[D.jaw]) D.jaw = "generic";
   D.mm = "measured"; // muscle force always comes from the fitted model on the characterization page
   if (!Array.isArray(D.press)) D.press = LABELS.map(() => NaN);
   D.press = D.press.map(v => v === null ? NaN : v);
+  while (D.press.length < LABELS.length) D.press.push(NaN);
   if (!isFinite(D.sP)) D.sP = 0.5;
   function storedModel() { try { const m = JSON.parse(localStorage.getItem(MODEL)); return validModel(m) ? m : null; } catch (e) { return null; } }
   function validModel(m) { return m && ["c1", "c2", "c0", "L0"].every(k => isFinite(m[k])) && m.L0 > 0; }
@@ -238,11 +251,12 @@ canvas { display: block; width: 100%; height: 100%; }
 
   // ---------- inputs ----------
   function buildInputs() {
-    $("geo").querySelector("tbody").innerHTML = LABELS.map((L, i) =>
+    $("geo").querySelector("tbody").innerHTML = LABELS.map((L, i) => !shown(i) ? "" :
       "<tr><td>" + L + "</td>" + D.geom[i].map((v, j) =>
         "<td" + (j === 4 || j === 5 ? " class='bcol'" : "") + "><input type='number' step='any' data-r='" + i + "' data-c='" + j + "' aria-label='" + L + " " + QN[j] + "' value='" + (isFinite(v) ? v : "") + "'></td>").join("") +
       "<td class='pcol'><input class='pin' type='number' step='any' min='0' data-p='" + i + "' aria-label='" + L + " pressure in psi' value='" + (isFinite(D.press[i]) ? D.press[i] : "") + "'></td>" +
       "<td><input class='meas' type='text' inputmode='decimal' data-m='" + i + "' aria-label='" + L + " measured squeezes' value='" + D.meas[i].join(", ") + "'></td></tr>").join("");
+    $("jaw").value = D.jaw; showJaw();
     $("team").value = D.team; $("mode").value = String(D.mode); $("a").value = D.a;
     $("sL").value = D.sL; $("sA").value = D.sA; $("sT").value = D.sT;
     $("mm").value = D.mm; $("sP").value = D.sP;
@@ -258,12 +272,20 @@ canvas { display: block; width: 100%; height: 100%; }
       ? "All distances in mm, measured from your free-body diagram. θ is how far the muscle tilts from vertical. R_MX and R_MY are the sideways and up-down distances from the hinge to where the muscle pulls, and R_LC is the distance from the hinge to the load cell. x is how much each muscle is shorter than its relaxed length L₀ while pressing the load cell, and Pressure is the pressure during the squeeze. Measured squeezes are in newtons, separated by commas."
       : "All distances in mm, measured from your free-body diagram. θ is how far the muscle tilts from vertical. R_MX and R_MY are the sideways and up-down distances from the hinge to where the muscle pulls, and R_LC is the distance from the hinge to the load cell. b is how much each muscle shortens with no load, and x is how much it shortens while pressing the load cell. Measured squeezes are in newtons, separated by commas.";
   }
+  const oriWord = n => fixedJaw() ? "jaw" : "orientation" + (n > 1 ? "s" : "");
+  function showJaw() {
+    const fx = fixedJaw();
+    document.body.classList.toggle("fixedjaw", fx);
+    $("angPanel").hidden = fx;
+    $("geoFirst").textContent = $("resFirst").textContent = fx ? "Jaw" : "Orientation";
+    $("mathOriLbl").hidden = $("tOriLbl").hidden = fx;
+  }
   function parseMeas(s) { return String(s).split(/[,;\s]+/).map(parseFloat).filter(v => isFinite(v)); }
   function readInputs() {
     document.querySelectorAll("#geo input[data-r]").forEach(el => { const v = parseFloat(el.value); D.geom[+el.dataset.r][+el.dataset.c] = isFinite(v) ? v : NaN; });
     document.querySelectorAll("#geo input[data-m]").forEach(el => D.meas[+el.dataset.m] = parseMeas(el.value));
     document.querySelectorAll("#geo input[data-p]").forEach(el => { const v = parseFloat(el.value); D.press[+el.dataset.p] = isFinite(v) ? v : NaN; });
-    D.mm = $("mm").value;
+    D.mm = $("mm").value; D.jaw = $("jaw").value;
     D.team = $("team").value; D.mode = +$("mode").value;
     const num = (id, d) => { const v = parseFloat($(id).value); return isFinite(v) ? v : d; };
     D.a = num("a", -1.6); D.sL = Math.max(0, num("sL", 0)); D.sA = Math.max(0, num("sA", 0)); D.sT = Math.max(0, num("sT", 0));
@@ -274,7 +296,11 @@ canvas { display: block; width: 100%; height: 100%; }
   const mean = a => a.reduce((x, y) => x + y, 0) / a.length;
   const sd = a => { if (a.length < 2) return 0; const m = mean(a); return Math.sqrt(a.reduce((s, x) => s + (x - m) ** 2, 0) / (a.length - 1)); };
   function model() {
-    return D.mm === "measured" ? measuredModel() : classModel();
+    const M = D.mm === "measured" ? measuredModel() : classModel();
+    M.rows = M.rows.filter(R => shown(R.i));
+    const ratios = M.rows.filter(R => isFinite(R.ratio)).map(R => R.ratio);
+    if (M.measured) { M.eta = ratios.length ? mean(ratios) : NaN; M.etaN = ratios.length; }
+    return M;
   }
   // measured muscle model: F_Mi = P(c1 - c2 x_i / L0) + c0, P in kPa
   function measuredModel() {
@@ -360,7 +386,7 @@ canvas { display: block; width: 100%; height: 100%; }
     if (M.measured) {
       $("kA").textContent = "Measured ÷ calculated (η)";
       $("sAfit").innerHTML = isFinite(M.eta) ? f(M.eta, 2) : "–";
-      $("sAfitS").textContent = isFinite(M.eta) ? "1.00 = the model is exact; over " + M.etaN + " orientation" + (M.etaN > 1 ? "s" : "") : "needs measured squeezes";
+      $("sAfitS").textContent = isFinite(M.eta) ? "1.00 = the model is exact; over " + M.etaN + " " + oriWord(M.etaN) : "needs measured squeezes";
       $("kB").textContent = "Muscle model fit R²";
       $("sR2").textContent = D.mdl && isFinite(D.mdl.R2) ? f(D.mdl.R2, 3) : "–";
       $("sR2s").textContent = D.mdl ? "from the characterization" : "";
@@ -374,26 +400,27 @@ canvas { display: block; width: 100%; height: 100%; }
     }
     const errs = rows.filter(R => isFinite(R.pctErr));
     $("sErr").innerHTML = errs.length ? f(mean(errs.map(R => R.pctErr)), 1) + "<small>%</small>" : "–";
-    $("sErrS").textContent = errs.length ? "over " + errs.length + " orientation" + (errs.length > 1 ? "s" : "") : "needs measured squeezes";
+    $("sErrS").textContent = errs.length ? "over " + errs.length + " " + oriWord(errs.length) : "needs measured squeezes";
     const valid = rows.filter(R => R.valid);
     const top = valid.length ? valid.reduce((a, b) => b.F > a.F ? b : a) : null;
     $("sBest").innerHTML = top ? f(top.F, 2) + "<small>N</small>" : "–";
-    $("sBestS").textContent = top ? "orientation " + top.label : "";
+    $("sBestS").textContent = top ? (fixedJaw() ? JAWNAME[D.jaw].toLowerCase() : "orientation " + top.label) : "";
 
-    const sel = $("mathOri"), cur = sel.value || "A";
-    sel.innerHTML = LABELS.map(L => "<option" + (L === cur ? " selected" : "") + ">" + L + "</option>").join("");
+    const VIS = LABELS.filter((L, i) => shown(i));
+    const sel = $("mathOri"), cur = VIS.includes(sel.value) ? sel.value : VIS[0];
+    sel.innerHTML = VIS.map(L => "<option" + (L === cur ? " selected" : "") + ">" + L + "</option>").join("");
     renderMath(LABELS.indexOf(sel.value));
-    const ts = $("tOri"), tcur = ts.value || "A";
-    ts.innerHTML = LABELS.map(L => "<option" + (L === tcur ? " selected" : "") + ">" + L + "</option>").join("");
+    const ts = $("tOri"), tcur = VIS.includes(ts.value) ? ts.value : VIS[0];
+    ts.innerHTML = VIS.map(L => "<option" + (L === tcur ? " selected" : "") + ">" + L + "</option>").join("");
     target();
     $("exNote").hidden = !D.isExample;
     drawAll();
   }
 
   function renderMath(i) {
-    const R = M.rows[i], g = D.geom[i], el = $("math");
+    const R = M.rows.find(r => r.i === i), g = D.geom[i], el = $("math");
     $("angOri").textContent = LABELS[i];
-    if (!R.valid) { el.innerHTML = "<p>Orientation " + LABELS[i] + " is missing measurements in the Jaw setup table.</p>"; return; }
+    if (!R || !R.valid) { el.innerHTML = "<p>" + (fixedJaw() ? "The " + JAWNAME[D.jaw].toLowerCase() : "Orientation " + LABELS[i]) + " is missing measurements in the Jaw setup table.</p>"; return; }
     const [th, RMX, RMY, RLC, b1, b2, x1, x2] = g, md = D.mdl;
     const Fv = [-R.FM * Math.sin(th * Math.PI / 180), R.FM * Math.cos(th * Math.PI / 180)];
     const tot = R.contrib.reduce((s, x) => s + x, 0) || 1;
@@ -461,7 +488,7 @@ canvas { display: block; width: 100%; height: 100%; }
     const out = $("tOut"), i = LABELS.indexOf($("tOri").value), tF = parseFloat($("tF").value);
     if (!D.mdl) { out.innerHTML = "<p>Load your muscle model in section 1 first (from the Muscle Characterization page).</p>"; return; }
     const [thD, RMX, RMY, RLC, , , x1, x2] = D.geom[i], md = D.mdl, c = D.mode === 2 ? 0.5 : 1;
-    if (![thD, RMX, RMY, RLC, x1, x2].every(v => isFinite(v)) || RLC <= 0) { out.innerHTML = "<p>Fill in θ, R_MX, R_MY, R_LC, x1 and x2 for orientation " + LABELS[i] + " in section 1. You don't need a pressure for this one.</p>"; return; }
+    if (![thD, RMX, RMY, RLC, x1, x2].every(v => isFinite(v)) || RLC <= 0) { out.innerHTML = "<p>Fill in θ, R_MX, R_MY, R_LC, x1 and x2 for " + (fixedJaw() ? "the " + JAWNAME[D.jaw].toLowerCase() : "orientation " + LABELS[i]) + " in section 1. You don't need a pressure for this one.</p>"; return; }
     if (!(tF > 0)) { out.innerHTML = "<p>Enter the target force.</p>"; return; }
     const th = thD * Math.PI / 180, cs = Math.cos(th), sn = Math.sin(th);
     const arm = RMX * cs + RMY * sn, e1 = x1 / md.L0, e2 = x2 / md.L0;
@@ -532,7 +559,7 @@ canvas { display: block; width: 100%; height: 100%; }
     cv._hits = hits;
   }
   function drawAngle() {
-    const { cv, ctx, W, H } = setup("cAng"), i = LABELS.indexOf($("mathOri").value), r = M.rows[i];
+    const { cv, ctx, W, H } = setup("cAng"), i = LABELS.indexOf($("mathOri").value), r = M.rows.find(q => q.i === i);
     const L = 50, Rm = 12, T = 12, B = 42, pw = W - L - Rm, ph = H - T - B;
     if (!r || !r.valid) { ctx.fillStyle = css("--muted"); ctx.font = "13px Helvetica, Arial, sans-serif"; ctx.textAlign = "center"; ctx.fillText("Fill in orientation " + LABELS[i] + " to see this graph", W / 2, H / 2); cv._hits = []; return; }
     const [, RMX, RMY, RLC] = D.geom[i];
@@ -617,12 +644,13 @@ canvas { display: block; width: 100%; height: 100%; }
     try {
       const r = await fetch(DB_URL + "/jawboard/" + cls() + "/trials.json");
       if (!r.ok) throw new Error(r.status);
-      const trials = Object.values((await r.json()) || {}).filter(t => t && t.team === $("lbTeam").value && LABELS.includes(t.config));
+      const trials = Object.values((await r.json()) || {}).filter(t => t && t.team === $("lbTeam").value && IDS.some((id, i) => shown(i) && id === t.config));
       if (!trials.length) { lbSay("No squeezes found for that team in class \"" + cls() + "\".", true); return; }
       let total = 0;
-      D.meas = LABELS.map(() => []);
+      LABELS.forEach((L, i) => { if (shown(i)) D.meas[i] = []; });
       LABELS.forEach((L, i) => {
-        const v = trials.filter(t => t.config === L).sort((p, q) => (q.t || 0) - (p.t || 0)).slice(0, 5).reverse().map(t => Math.round(t.force * 100) / 100);
+        if (!shown(i)) return;
+        const v = trials.filter(t => t.config === IDS[i]).sort((p, q) => (q.t || 0) - (p.t || 0)).slice(0, 5).reverse().map(t => Math.round(t.force * 100) / 100);
         if (v.length) { D.meas[i] = v; total += v.length; }
       });
       markEdited(); buildInputs(); update();
@@ -632,16 +660,17 @@ canvas { display: block; width: 100%; height: 100%; }
   $("sendBtn").addEventListener("click", async () => {
     rememberLb();
     const body = {};
-    M.rows.forEach(R => { if (R.valid && R.F > 0 && R.F < 2000) body[R.label] = Math.round(R.F * 100) / 100; });
+    M.rows.forEach(R => { if (R.valid && R.F > 0 && R.F < 2000) body[IDS[R.i]] = Math.round(R.F * 100) / 100; });
     if (!Object.keys(body).length) { lbSay("No calculated forces to send yet.", true); return; }
     lbSay("Sending…");
     try {
       const r = await fetch(DB_URL + "/jawboard/" + cls() + "/calc/" + $("lbTeam").value + ".json", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
       if (!r.ok) throw new Error(r.status);
-      lbSay("Sent " + Object.keys(body).length + " calculated forces (" + Object.keys(body).join(", ") + ") to " + $("lbTeam").selectedOptions[0].textContent + ".");
+      lbSay("Sent " + Object.keys(body).length + " calculated force" + (Object.keys(body).length > 1 ? "s" : "") + " (" + M.rows.filter(R => body[IDS[R.i]]).map(R => R.label).join(", ") + ") to " + $("lbTeam").selectedOptions[0].textContent + ".");
     } catch (e) { lbSay("Couldn't send to the leaderboard. Check your internet connection.", true); }
   });
 
+  $("jaw").addEventListener("change", () => { readInputs(); buildInputs(); update(); });
   hover("cBars"); hover("cAng");
   window.addEventListener("resize", drawAll);
   try { matchMedia("(prefers-color-scheme: dark)").addEventListener("change", drawAll); } catch (e) {}

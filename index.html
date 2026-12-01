@@ -12,8 +12,10 @@ const CONFIG = {
   // Up to 10 team slots. Teams can rename themselves on the station page,
   // and teams with no results are hidden from the scoreboard.
   teams: ["Team 1", "Team 2", "Team 3", "Team 4", "Team 5", "Team 6", "Team 7", "Team 8", "Team 9", "Team 10"],
+  // Generic jaw: the muscle angle can move, so it has orientations A-G.
   orientations: ["A", "B", "C", "D", "E", "F", "G"],
-  altJaws: ["Alt jaw 1", "Alt jaw 2", "Alt jaw 3"],
+  // Jaws with fixed muscle positions (one setting each).
+  altJaws: ["Human jaw", "Cat jaw"],
   defaultClass: "main",        // override per period with ?class=p3
   defaultThresholdN: 2,        // squeezes must pass this force to count
   // Paste your Firebase web config here (SETUP.md, step 2) so every laptop,
@@ -279,11 +281,11 @@ summary { font-weight: 700; cursor: pointer; }
           <p class="hint">Shows on the scoreboard for everyone. Saves when you leave the box. Clear it to go back to the default.</p>
         </div>
         <div class="field">
-          <span class="label">Standard jaw orientation</span>
+          <span class="label">Generic jaw: muscle orientation</span>
           <div class="cfgs" id="stdCfgs"></div>
         </div>
         <div class="field">
-          <span class="label">Alternate jaws</span>
+          <span class="label">Human and cat jaws</span>
           <div class="cfgs alt" id="altCfgs"></div>
         </div>
         <div class="field" id="calcField">
@@ -340,7 +342,7 @@ const ADMIN = params.get("admin") === "1";
 const TEAMS = CONFIG.teams.slice(0, 10).map((name, i) => ({ id: "team" + (i + 1), name }));
 const CFGS = [
   ...CONFIG.orientations.map(o => ({ id: o, label: "Orientation " + o, short: o, kind: "std" })),
-  ...CONFIG.altJaws.map((name, i) => ({ id: "ALT" + (i + 1), label: name, short: name, kind: "alt" }))
+  ...CONFIG.altJaws.map((name, i) => ({ id: "ALT" + (i + 1), label: name, short: name.replace(/ jaw$/i, ""), kind: "alt" }))
 ];
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -478,7 +480,7 @@ function renderBite(S) {
 
 function renderMatrix(S) {
   const active = TEAMS.filter(t => S[t.id].n);
-  if (!active.length) return `<div class="empty-state"><strong>No squeezes yet.</strong>Averages for every team, orientation and alternate jaw will fill in here.</div>`;
+  if (!active.length) return `<div class="empty-state"><strong>No squeezes yet.</strong>Averages for every team, generic jaw orientation, and the human and cat jaws will fill in here.</div>`;
   const colBest = {}, colAll = {};
   CFGS.forEach(c => {
     colAll[c.id] = [];
@@ -489,7 +491,7 @@ function renderMatrix(S) {
   });
   const firstAlt = CFGS.findIndex(c => c.kind === "alt");
   const sep = i => i === firstAlt ? " sep" : "";
-  const head = CFGS.map((c, i) => `<th scope="col" class="${sep(i)}" title="${esc(c.label)}">${esc(c.kind === "alt" ? "Alt " + c.id.slice(3) : c.short)}</th>`).join("");
+  const head = CFGS.map((c, i) => `<th scope="col" class="${sep(i)}" title="${esc(c.label)}">${esc(c.short)}</th>`).join("");
   const body = active.map(t => `<tr><th scope="row">${esc(teamName(t.id))}</th>${CFGS.map((c, i) => {
     const v = S[t.id].cfg[c.id];
     if (!v) return `<td class="empty${sep(i)}">–</td>`;
@@ -497,23 +499,23 @@ function renderMatrix(S) {
     return `<td class="${m === colBest[c.id] ? "best" : ""}${sep(i)}" title="${v.map(fmt).join(", ")} N"><b>${fmt(m)}</b><small>×${v.length}</small></td>`;
   }).join("")}</tr>`).join("");
   const foot = CFGS.map((c, i) => `<td class="${sep(i)}">${colAll[c.id].length ? fmt(mean(colAll[c.id])) : "–"}</td>`).join("");
-  return `<p class="note">Average force in newtons. Small numbers show how many squeezes were averaged. Highlighted cells are the strongest team for that column. The bottom row answers which orientation worked best for the whole class.</p>
+  return `<p class="note">Average force in newtons. Small numbers show how many squeezes were averaged. Highlighted cells are the strongest team for that column. The bottom row answers which orientation or jaw worked best for the whole class.</p>
     <div class="scroll"><table class="matrix"><thead><tr><th></th>${head}</tr></thead><tbody>${body}</tbody><tfoot><tr><th scope="row">Class average</th>${foot}</tr></tfoot></table></div>`;
 }
 
 function renderAcc(S) {
   const rows = TEAMS.map(t => {
     const calc = state.calc[t.id] || {};
-    const errs = CFGS.filter(c => c.kind === "std" && calc[c.id] > 0 && S[t.id].cfg[c.id])
-      .map(c => ({ id: c.id, pct: Math.abs(mean(S[t.id].cfg[c.id]) - calc[c.id]) / calc[c.id] * 100 }));
+    const errs = CFGS.filter(c => calc[c.id] > 0 && S[t.id].cfg[c.id])
+      .map(c => ({ id: c.id, short: c.short, pct: Math.abs(mean(S[t.id].cfg[c.id]) - calc[c.id]) / calc[c.id] * 100 }));
     return { t, errs, avg: errs.length ? mean(errs.map(e => e.pct)) : null };
   }).filter(r => r.avg != null).sort((a, b) => a.avg - b.avg);
-  if (!rows.length) return `<div class="empty-state"><strong>No calculated forces yet.</strong>On the team station, enter your calculated force for each orientation you test. Once a team has both a calculation and a measurement for the same orientation, they appear here.</div>`;
+  if (!rows.length) return `<div class="empty-state"><strong>No calculated forces yet.</strong>On the team station, enter your calculated force for each orientation or jaw you test. Once a team has both a calculation and a measurement for the same one, they appear here.</div>`;
   const max = Math.max(...rows.map(r => r.avg), 1);
-  return `<p class="note">How close each team's moment-equation prediction came to the load cell, averaged across orientations. Smaller is better.</p><ol class="rows">${rows.map((r, i) => `
+  return `<p class="note">How close each team's moment-equation prediction came to the load cell, averaged across the orientations and jaws it tested. Smaller is better.</p><ol class="rows">${rows.map((r, i) => `
     <li class="row"><span class="rank">${i + 1}</span>
-      <span class="who">${esc(teamName(r.t.id))}<small>${r.errs.length} orientation${r.errs.length > 1 ? "s" : ""} compared</small>
-        <span class="chips">${r.errs.map(e => `<span class="chip">${e.id} ${Math.round(e.pct)}%</span>`).join("")}</span></span>
+      <span class="who">${esc(teamName(r.t.id))}<small>${r.errs.length} setup${r.errs.length > 1 ? "s" : ""} compared</small>
+        <span class="chips">${r.errs.map(e => `<span class="chip">${esc(e.short)} ${Math.round(e.pct)}%</span>`).join("")}</span></span>
       <span class="track"><span class="muscle error" style="--w:${(r.avg / max * 100).toFixed(1)}%"></span></span>
       <span class="val">${Math.round(r.avg)}<small>% off</small></span></li>`).join("")}</ol>`;
 }
@@ -575,7 +577,7 @@ function renderStationControls() {
   $("nameField").classList.toggle("hidden", !st.team);
   if (st.team && document.activeElement !== $("nameInput")) $("nameInput").value = state.names[st.team] || "";
   const cfg = CFGS.find(c => c.id === st.cfg);
-  $("calcField").classList.toggle("hidden", !cfg || cfg.kind !== "std" || !st.team);
+  $("calcField").classList.toggle("hidden", !cfg || !st.team);
   $("calcCfg").textContent = cfg ? cfg.label : "";
   const v = st.team && state.calc[st.team] ? state.calc[st.team][st.cfg] : null;
   if (document.activeElement !== $("calcInput")) $("calcInput").value = v != null ? v : "";
