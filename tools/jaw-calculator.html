@@ -117,7 +117,7 @@ canvas { display: block; width: 100%; height: 100%; }
     </div>
     <div class="mmbox" id="mmBox" hidden>
       <div><b>Measured model:</b> <span id="mmDesc">none loaded</span></div>
-      <div class="buttons"><button type="button" id="mmLoad">Load saved model</button><button type="button" id="mmEx">Use example model</button><a href="muscle-characterization.html" target="_blank" rel="noopener">Make one on the Muscle Characterization page</a></div>
+      <div class="buttons"><button type="button" id="mmLoad">Load saved model</button><a href="muscle-characterization.html" target="_blank" rel="noopener">Make one on the Muscle Characterization page</a></div>
       <label class="mmpaste">Or paste model code<input type="text" id="mmCode" placeholder="JAWSMODEL:{…}" spellcheck="false"></label>
     </div>
     <p class="hint" id="geoHint">All distances in mm, measured from your free-body diagram. θ is how far the muscle tilts from vertical. R_MX and R_MY are the sideways and up-down distances from the hinge to where the muscle pulls, and R_LC is the distance from the hinge to the load cell. b is how much each muscle shortens with no load, and x is how much it shortens while pressing the load cell. Measured squeezes are in newtons, separated by commas.</p>
@@ -128,7 +128,6 @@ canvas { display: block; width: 100%; height: 100%; }
       </table>
     </div>
     <div class="buttons" style="margin-top:12px">
-      <button type="button" id="exBtn">Load example numbers</button>
       <button type="button" id="clearBtn">Clear everything</button>
       <button type="button" id="copyBtn">Copy results for Excel</button>
       <span class="status" id="status"></span>
@@ -214,26 +213,15 @@ canvas { display: block; width: 100%; height: 100%; }
   const QN = ["θ", "R_MX", "R_MY", "R_LC", "b1", "b2", "x1", "x2"];
   const QN_M = ["θ", "R_MX", "R_MY", "R_LC", "x1", "x2", "P"];
   const KPA = 6.894757, MODEL = "jaws-muscle-model-v1";
-  const EX_MODEL = { v: 1, name: "Example muscle (made-up data)", c1: 0.1223, c2: 0.5217, c0: -2.44, L0: 200, R2: 0.98, example: true };
 
-  // ---------- example (made-up numbers) ----------
-  function example() {
-    return {
-      team: "Example team", mode: 1, a: -1.6, sL: 0.5, sA: 1.0, sT: 2.0, isExample: true,
-      geom: [[5, 22, 12, 95, 25, 24, 15, 16], [8, 26, 12, 95, 25, 24, 14, 14], [10, 34, 12, 95, 25, 24, 13, 14],
-             [30, 18, 14, 95, 25, 24, 17, 17], [20, 28, 16, 95, 25, 24, 14, 15], [12, 31, 14, 95, 25, 24, 12, 13],
-             [18, 25, 15, 95, 25, 24, 15, 15], [14, 24, 13, 90, 25, 24, 14, 15], [22, 20, 15, 70, 25, 24, 15, 16]],
-      meas: [[4.4, 4.6, 4.5], [5.7, 6.1, 6.0], [8.4, 8.6, 8.5], [4.0, 4.1, 4.6], [7.7, 7.7, 7.3], [7.8, 7.9, 8.0], [], [6.9, 7.2, 7.0], []],
-      mm: "measured", press: [25, 25, 25, 25, 25, 25, 25, 25, 25], sP: 0.5, jaw: D && D.jaw || "generic", mdl: storedModel() || EX_MODEL
-    };
-  }
   function blank() {
     return { team: "", mode: 1, a: -1.6, sL: 0.5, sA: 1.0, sT: 2.0, isExample: false,
-             geom: LABELS.map(() => Array(8).fill(NaN)), meas: LABELS.map(() => []), mm: "measured", press: LABELS.map(() => NaN), sP: 0.5, jaw: D && D.jaw || "generic", mdl: D ? D.mdl : null };
+             geom: LABELS.map(() => Array(8).fill(NaN)), meas: LABELS.map(() => []), mm: "measured", press: LABELS.map(() => NaN), sP: 0.5, jaw: D && D.jaw || "generic", mdl: (D && D.mdl) || storedModel() };
   }
   let D;
   try { D = JSON.parse(localStorage.getItem(STORE)); } catch (e) { D = null; }
-  if (!D || !Array.isArray(D.geom)) D = example();
+  if (!D || !Array.isArray(D.geom) || D.isExample) D = blank();
+  if (D.mdl && D.mdl.example) D.mdl = storedModel();
   D.geom = D.geom.map(r => r.map(v => v === null ? NaN : v));
   while (D.geom.length < LABELS.length) D.geom.push(Array(8).fill(NaN));
   if (!Array.isArray(D.meas)) D.meas = [];
@@ -602,14 +590,12 @@ canvas { display: block; width: 100%; height: 100%; }
   document.addEventListener("change", e => { if (e.target.closest("#geo, .settings")) { markEdited(); update(); } });
   $("mm").addEventListener("change", () => { D.mm = $("mm").value; markEdited(); showMode(); update(); });
   $("mmLoad").addEventListener("click", () => { const m = storedModel(); if (m) { D.mdl = m; showMode(); update(); $("status").className = "status"; $("status").textContent = "Loaded " + m.name + "."; } else { $("status").className = "status err"; $("status").textContent = "No saved model in this browser yet. Save one on the Muscle Characterization page."; } });
-  $("mmEx").addEventListener("click", () => { D.mdl = Object.assign({}, EX_MODEL); showMode(); update(); });
   $("mmCode").addEventListener("input", () => {
     const t = $("mmCode").value.trim().replace(/^JAWSMODEL:/, "");
     try { const m = JSON.parse(t); if (validModel(m)) { D.mdl = m; showMode(); update(); $("status").className = "status"; $("status").textContent = "Loaded " + (m.name || "model") + " from the code."; $("mmCode").value = ""; return; } } catch (e) {}
     if (t) { $("status").className = "status err"; $("status").textContent = "That doesn't look like a complete model code yet."; }
   });
   $("mathOri").addEventListener("change", () => { renderMath(LABELS.indexOf($("mathOri").value)); drawAngle(); });
-  $("exBtn").addEventListener("click", () => { D = example(); buildInputs(); update(); });
   $("clearBtn").addEventListener("click", () => {
     if ($("clearBtn").dataset.armed) { delete $("clearBtn").dataset.armed; $("clearBtn").textContent = "Clear everything"; D = blank(); buildInputs(); update(); return; }
     $("clearBtn").dataset.armed = "1"; $("clearBtn").textContent = "Click again to clear";

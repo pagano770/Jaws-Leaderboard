@@ -171,7 +171,7 @@ details.more h3 { margin: 22px 0 8px; }
     <div class="status" id="runMsg"></div>
   </section>
 
-  <span class="tag" id="exampleTag">Showing made-up example data until you record your own.</span>
+  <span class="tag" id="exampleTag" hidden></span>
 
   <section class="panel">
     <h2>1. Your results</h2>
@@ -183,7 +183,7 @@ details.more h3 { margin: 22px 0 8px; }
     <div class="legend" id="legend1" style="margin-top:14px"></div>
     <div class="chart-wrap"><canvas id="c1" aria-label="Force versus pressure"></canvas></div>
     <div class="eq" id="eq" style="margin-top:10px">–</div>
-    <div class="buttons" style="margin-top:10px"><button id="clearBtn" type="button">Clear data</button><button id="exBtn" type="button">Show example</button><span class="status" id="status"></span></div>
+    <div class="buttons" style="margin-top:10px"><button id="clearBtn" type="button">Clear data</button><span class="status" id="status"></span></div>
   </section>
 
   <section class="panel">
@@ -265,22 +265,6 @@ details.more h3 { margin: 22px 0 8px; }
   const SHAPES = ["circle", "square", "triangle", "diamond", "circle"];
   let isExample = false, plots = {}, FIT = null;
   const SAVE = "jaws-muscle-char-v1", MODEL = "jaws-muscle-model-v1";
-
-  // ---------- example (made-up) ----------
-  function example() {
-    const out = ["# example only, made-up numbers"];
-    let seed = 7; const rnd = () => (seed = (seed * 9301 + 49297) % 233280) / 233280 - 0.5;
-    [1, 2, 3].forEach(tr => {
-      const up = [1, 2, 3, 4, 5, 6], seq = up.concat([5, 4, 3, 2, 1]);
-      seq.forEach((psi, i) => {
-        const down = i >= up.length;
-        let F = 6.4 * psi - 2 + (down ? 0.25 * 6.4 * psi : 0) + rnd() * 1.2 + (tr - 2) * 0.5;
-        F = Math.max(F, 0);
-        out.push(["STEP", tr, "0.0", (psi + rnd() * 0.1).toFixed(3), F.toFixed(3), "0.050", "0.120"].join(","));
-      });
-    });
-    return out.join("\n");
-  }
 
   // ---------- parse ----------
   function parse(text) {
@@ -723,7 +707,6 @@ details.more h3 { margin: 22px 0 8px; }
     delete b.dataset.armed; b.textContent = "Clear";
     $("raw").value = ""; isExample = false; $("exampleTag").hidden = true; update(); $("raw").focus();
   });
-  $("exBtn").addEventListener("click", () => { $("raw").value = example(); isExample = true; $("exampleTag").hidden = false; update(); });
   hover("c1"); hover("c2");
   window.addEventListener("resize", drawAll);
   try { matchMedia("(prefers-color-scheme: dark)").addEventListener("change", update); } catch (e) {}
@@ -732,7 +715,7 @@ details.more h3 { margin: 22px 0 8px; }
   try { saved = JSON.parse(localStorage.getItem(SAVE)); } catch (e) {}
   if (saved) { if (saved.theta) $("thetaIn").value = saved.theta; ["D0"].forEach(k => { if (saved[k]) $(k).value = saved[k]; }); $("mname").value = saved.name || ""; $("offset").checked = saved.offset !== false; }
   if (saved && saved.raw) { $("raw").value = saved.raw; isExample = false; $("exampleTag").hidden = true; }
-  else { $("raw").value = example(); isExample = true; }
+  else { $("raw").value = ""; }
   update();
 })();
 </script>

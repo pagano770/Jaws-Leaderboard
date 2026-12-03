@@ -133,7 +133,7 @@ code, kbd, pre, textarea, input, select, button { font-family: var(--font-body);
   </header>
 
   <section class="panel chart-panel">
-    <span class="example-tag" id="exampleTag">Showing 3 made-up example tests until you paste your own.</span>
+    <span class="example-tag" id="exampleTag" hidden></span>
     <input class="title-input" id="graphTitle" value="Muscle pressure during inflation" aria-label="Graph title">
     <div class="canvas-box"><canvas id="chart" aria-label="Pressure over time graph"></canvas></div>
   </section>
@@ -200,7 +200,6 @@ code, kbd, pre, textarea, input, select, button { font-family: var(--font-body);
       </div>
       <div class="buttons">
         <button id="clearBtn" type="button">Clear</button>
-        <button id="exampleBtn" type="button">Show example</button>
       </div>
       <div class="status" id="status"></div>
     </div>
@@ -217,24 +216,6 @@ code, kbd, pre, textarea, input, select, button { font-family: var(--font-body);
   const ONSET_PSI = 0.15;    // pressure that counts as "push started"
   let isExample = false;
   let view = null;
-
-  // ---------- example data (clearly marked as made up) ----------
-  function exampleLine(peak, onset, seed) {
-    const dt = 0.08, vals = [];
-    for (let i = 0; i < 250; i++) {
-      const t = i * dt;
-      let p = 0;
-      const up = t - onset;
-      if (up > 0 && up < 12) p = peak * (1 - Math.exp(-up * 0.55)) / (1 - Math.exp(-12 * 0.55));
-      if (up >= 12) p = peak * Math.exp(-(up - 12) * 0.035);
-      p += Math.sin(i * 1.7 + seed) * 0.03;
-      vals.push(Math.max(p, -0.01).toFixed(2));
-    }
-    return "DATA," + dt.toFixed(3) + "," + vals.join(",");
-  }
-  function makeExample() {
-    return [exampleLine(4.1, 1.4, 1), exampleLine(4.6, 2.3, 2), exampleLine(3.8, 1.8, 3)].join("\n");
-  }
 
   // ---------- parsing ----------
   function parse(text) {
@@ -623,15 +604,13 @@ code, kbd, pre, textarea, input, select, button { font-family: var(--font-body);
   $("clearBtn").addEventListener("click", () => {
     raw.value = ""; isExample = false; exampleTag.hidden = true; update(); raw.focus();
   });
-  $("exampleBtn").addEventListener("click", loadExample);
-  function loadExample() { raw.value = makeExample(); isExample = true; exampleTag.hidden = false; update(); }
 
   window.addEventListener("resize", draw);
   try { window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", draw); } catch (e) {}
   new MutationObserver(draw).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(draw);
 
-  loadExample();
+  update();
 })();
 </script>
 </body>
