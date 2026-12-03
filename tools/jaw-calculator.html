@@ -96,7 +96,7 @@ canvas { display: block; width: 100%; height: 100%; }
   <a class="back" href="../guide.html">← JAWS Project</a>
   <header>
     <h1>Jaw Force Calculator</h1>
-    <p>Pick your jaw first. The generic jaw lets you move the muscle angle, so it has orientations A–G; the human and cat jaws have fixed muscle positions, so they have one row. Enter your jaw measurements. The page uses the moment equation to predict the load cell force, works out the uncertainty and the best muscle angle, and compares the prediction with your squeezes. Your numbers are kept in this browser until you clear them.</p>
+    <p>Enter your jaw measurements for each muscle orientation A–G. The page uses the moment equation to predict the load cell force, works out the uncertainty and the best muscle angle, and compares the prediction with your squeezes. Your numbers are kept in this browser until you clear them.</p>
   <p class="howto"><a href="https://drive.google.com/file/d/1Opzebr57eLpjEqtTshrPqxRlIau0_ySk/view?usp=sharing" target="_blank" rel="noopener">How to use this page</a> (step-by-step guide in Google Drive, Rowan sign-in needed)</p>
   </header>
 
@@ -106,7 +106,7 @@ canvas { display: block; width: 100%; height: 100%; }
     <h2>1. Jaw setup</h2>
     <div class="settings">
       <label>Team name<input type="text" id="team" maxlength="24"></label>
-      <label>Jaw<select id="jaw"><option value="generic">Generic (muscle angle can move, A–G)</option><option value="human">Human</option><option value="cat">Cat</option></select></label>
+      <label hidden>Jaw<select id="jaw"><option value="generic">Generic (muscle angle can move, A–G)</option><option value="human">Human</option><option value="cat">Cat</option></select></label>
       <label>Muscle force<select id="mode"><option value="1">Sum of both muscles</option><option value="2">Average of both muscles</option></select></label>
       <label hidden>Muscle model<select id="mm"><option value="measured">From the Muscle Characterization page</option></select></label>
       <label id="aLbl">Muscle coefficient a (N/mm)<input type="number" id="a" step="0.1"></label>
@@ -238,7 +238,7 @@ canvas { display: block; width: 100%; height: 100%; }
   while (D.geom.length < LABELS.length) D.geom.push(Array(8).fill(NaN));
   if (!Array.isArray(D.meas)) D.meas = [];
   while (D.meas.length < LABELS.length) D.meas.push([]);
-  if (!JAWNAME[D.jaw]) D.jaw = "generic";
+  D.jaw = "generic"; // only the standard jaw for now; unhide the Jaw picker to bring human and cat back
   D.mm = "measured"; // muscle force always comes from the fitted model on the characterization page
   if (!Array.isArray(D.press)) D.press = LABELS.map(() => NaN);
   D.press = D.press.map(v => v === null ? NaN : v);
