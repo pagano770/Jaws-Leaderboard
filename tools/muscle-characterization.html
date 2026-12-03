@@ -130,7 +130,7 @@ button.primary:hover { filter: brightness(1.1); color: var(--panel); }
   <a href="../guide.html" style="color:var(--muted);font-size:.9rem">← JAWS Project</a>
   <header>
     <h1>Muscle Characterization</h1>
-    <p>Turns your blocked-force tests into a formula for the muscle's force, F = P(c₁ − c₂ε) + c₀, then uses it to predict the force at any pressure and contraction. Data comes from the <a href="https://github.com/pagano770/Jaws-Leaderboard/blob/main/arduino/muscle_force_pressure/muscle_force_pressure.ino" target="_blank" rel="noopener">force–pressure logger</a>; the steps are in the <a href="https://claude.ai/artifact/MfMrwkHXpQbDxQpVqbDntp" target="_blank" rel="noopener">build and test guide</a>. Your data and inputs are kept in this browser.</p>
+    <p>Turns your force–pressure tests into the muscle's force per psi, from the line F = c₁·P + c₀, then uses it to predict the force at any pressure. Data comes from the <a href="https://github.com/pagano770/Jaws-Leaderboard/blob/main/arduino/muscle_force_pressure/muscle_force_pressure.ino" target="_blank" rel="noopener">force–pressure logger</a>; the steps are in the <a href="https://claude.ai/artifact/MfMrwkHXpQbDxQpVqbDntp" target="_blank" rel="noopener">build and test guide</a>. Your data and inputs are kept in this browser.</p>
   <p class="howto"><a href="https://drive.google.com/file/d/1am4YOiL4VXdsihKW4QFuSUmCzwrBapci/view?usp=sharing" target="_blank" rel="noopener">How to use this page</a> (step-by-step guide in Google Drive, Rowan sign-in needed)</p>
   </header>
 
@@ -170,17 +170,16 @@ button.primary:hover { filter: brightness(1.1); color: var(--panel); }
   <section class="panel input">
     <div>
       <h2>1. Test data</h2>
-      <p class="hint">If you recorded with <b>Connect Arduino</b> above, your data is already here. If you used the Serial Monitor, copy everything in it and paste it here as is, with no formatting. Only the <b>STEP</b> lines are used, and everything else is skipped. You can also type rows by hand as <code>contraction_mm, psi, newtons</code>.</p>
+      <p class="hint">If you recorded with <b>Connect Arduino</b> above, your data is already here. If you used the Serial Monitor, copy everything in it and paste it here as is, with no formatting. Only the <b>STEP</b> lines are used, and everything else is skipped. You can also type rows by hand as <code>psi, newtons</code> or <code>trial, psi, newtons</code>.</p>
       <textarea id="raw" spellcheck="false" aria-label="Serial Monitor output"></textarea>
       <details style="margin-top:12px">
         <summary>Every point as a table</summary>
-        <div class="table-scroll" style="margin-top:8px"><table><thead><tr><th>Trial</th><th>Contraction (mm)</th><th>ε (%)</th><th>Pressure (kPa)</th><th>Direction</th><th>Force (N)</th><th>Predicted (N)</th><th>Error (N)</th></tr></thead><tbody id="allRows"></tbody></table></div>
+        <div class="table-scroll" style="margin-top:8px"><table><thead><tr><th>Trial</th><th>Pressure (psi)</th><th>Direction</th><th>Force (N)</th><th>Predicted (N)</th><th>Error (N)</th></tr></thead><tbody id="allRows"></tbody></table></div>
       </details>
     </div>
     <div class="side">
       <div class="group"><b>Muscle</b>
         <div class="row"><label for="mname">Name</label><input type="text" id="mname" maxlength="30" placeholder="e.g. Muscle 1"></div>
-        <div class="row"><label for="L0">Relaxed length L₀ (mm)</label><input type="number" id="L0" value="200" step="1"></div>
         <div class="row"><label for="D0">Contracted diameter D (mm)</label><input type="number" id="D0" value="38.1" step="0.1"></div>
         <div class="row"><label for="thetaIn">Braid angle θ (deg)</label><input type="number" id="thetaIn" step="0.1" placeholder="given in lab"></div>
         <p class="hint" style="margin:4px 0 0">Use the contracted (inflated) diameter: 1.5 in = 38.1 mm. The braid angle is given to you in lab, so you don't measure it. These are only used for the ideal line.</p>
@@ -198,7 +197,7 @@ button.primary:hover { filter: brightness(1.1); color: var(--panel); }
 
   <section class="charts">
     <div class="panel">
-      <h2>2. Force vs. pressure, by contraction</h2>
+      <h2>2. Force vs. pressure</h2>
       <div class="legend" id="legend1"></div>
       <div class="chart-wrap"><canvas id="c1" aria-label="Force versus pressure scatter with fitted lines"></canvas></div>
     </div>
@@ -211,7 +210,7 @@ button.primary:hover { filter: brightness(1.1); color: var(--panel); }
 
   <section class="stats">
     <div class="panel stat"><div class="k">c₁</div><div class="v" id="sC1">–</div><div class="sub" id="sC1s"></div></div>
-    <div class="panel stat"><div class="k">c₂</div><div class="v" id="sC2">–</div><div class="sub" id="sC2s"></div></div>
+    <div class="panel stat"><div class="k">Max force</div><div class="v" id="sC2">–</div><div class="sub" id="sC2s"></div></div>
     <div class="panel stat"><div class="k">R² of the fit</div><div class="v" id="sR2">–</div><div class="sub" id="sR2s"></div></div>
     <div class="panel stat"><div class="k">RMSE</div><div class="v" id="sRM">–</div><div class="sub" id="sRMs"></div></div>
     <div class="panel stat"><div class="k">Efficiency c₁ ÷ ideal</div><div class="v" id="sEf">–</div><div class="sub" id="sEfs"></div></div>
@@ -225,38 +224,34 @@ button.primary:hover { filter: brightness(1.1); color: var(--panel); }
 
   <section class="panel" id="predict">
     <h2>3. Predicted muscle force</h2>
-    <p class="hint">The force one muscle makes at a pressure and contraction, from the formula above. Contraction is how much shorter than L₀ the muscle is held.</p>
+    <p class="hint">The force one muscle makes at a pressure, from the formula above.</p>
     <div class="pgrid">
       <div class="pin">
-        <div class="row"><label for="pPsi">Pressure (psi)</label><input type="number" id="pPsi" value="20" step="0.5" min="0"></div>
-        <div class="row"><label for="pX">Contraction</label><span class="pair"><input type="number" id="pX" value="10" step="0.5" min="0"><select id="pXu" aria-label="Contraction unit"><option value="mm">mm</option><option value="pct">% of L₀</option></select></span></div>
+        <div class="row"><label for="pPsi">Pressure (psi)</label><input type="number" id="pPsi" value="5" step="0.5" min="0"></div>
         <div class="bigout"><span class="k">Predicted force</span><span class="v" id="pF">–</span></div>
         <div class="eq small" id="pMath">–</div>
         <p class="warnline" id="pWarn" hidden></p>
       </div>
       <div class="pin">
         <h3>Pressure needed for a force</h3>
-        <div class="row"><label for="tF">Target force (N)</label><input type="number" id="tF" value="30" step="1" min="0"></div>
-        <p class="hint" style="margin:6px 0">At the contraction on the left.</p>
+        <div class="row"><label for="tF">Target force (N)</label><input type="number" id="tF" value="20" step="1" min="0"></div>
         <div class="bigout"><span class="k">Pressure needed</span><span class="v" id="tP">–</span></div>
         <div class="eq small" id="tMath">–</div>
       </div>
     </div>
-    <h3 style="margin-top:16px">Force across contraction at this pressure</h3>
-    <div class="table-scroll"><table><thead><tr><th>Contraction (mm)</th><th>ε</th><th>Force (N)</th></tr></thead><tbody id="pTable"></tbody></table></div>
   </section>
 
   <section class="panel" id="export">
     <h2>4. Use this model in the jaw calculator</h2>
-    <p class="hint">Saves c₁, c₂, c₀ and L₀ so the <a href="jaw-calculator.html" target="_blank" rel="noopener">jaw force calculator</a> can predict muscle force from pressure, On another computer, copy the model code and paste it there.</p>
+    <p class="hint">Saves c₁ and c₀ so the <a href="jaw-calculator.html" target="_blank" rel="noopener">jaw force calculator</a> can predict muscle force from pressure. On another computer, copy the model code and paste it there.</p>
     <div class="buttons"><button type="button" class="primary" id="saveModel">Save model for the jaw calculator</button><button type="button" id="copyModel">Copy model code</button><span class="status" id="modelStatus"></span></div>
     <textarea id="modelCode" readonly rows="2" aria-label="Model code" style="height:auto;margin-top:10px"></textarea>
   </section>
 
   <section class="panel">
-    <h2>Each contraction</h2>
+    <h2>Each trial</h2>
     <div class="table-scroll"><table><thead id="th"></thead><tbody id="tb"></tbody></table></div>
-    <p class="note">Slope is a straight line through that contraction's points alone, so it shows how much force each psi adds at that length. Repeatability compares that slope between trials (target ≤ 10%). Hysteresis compares force on the way down with force on the way up at the same pressure.</p>
+    <p class="note" id="trialNote">Slope is a straight line through that trial's points, so it shows how much force each psi adds. Repeatability compares the slopes of your trials (target ≤ 10%). Hysteresis compares force on the way down with force on the way up at the same pressure.</p>
   </section>
 
   <section class="panel">
@@ -277,17 +272,17 @@ button.primary:hover { filter: brightness(1.1); color: var(--panel); }
 
   // ---------- example (made-up) ----------
   function example() {
-    const L0 = 200, out = ["# example only, made-up numbers"];
+    const out = ["# example only, made-up numbers"];
     let seed = 7; const rnd = () => (seed = (seed * 9301 + 49297) % 233280) / 233280 - 0.5;
-    [1, 2].forEach(tr => [0, 12, 24, 36].forEach(cmm => {
-      const eps = cmm / L0, up = [5, 10, 15, 20, 25, 30], seq = up.concat([25, 15, 5]);
+    [1, 2, 3].forEach(tr => {
+      const up = [1, 2, 3, 4, 5, 6], seq = up.concat([5, 4, 3, 2, 1]);
       seq.forEach((psi, i) => {
-        const P = psi * KPA, down = i >= up.length;
-        let F = P * (0.125 - 0.52 * eps) - 3 + (down ? 0.05 * P * (0.125 - 0.52 * eps) : 0) + rnd() * 1.6 + (tr - 1.5) * 0.8;
+        const down = i >= up.length;
+        let F = 6.4 * psi - 2 + (down ? 0.25 * 6.4 * psi : 0) + rnd() * 1.2 + (tr - 2) * 0.5;
         F = Math.max(F, 0);
-        out.push(["STEP", tr, cmm.toFixed(1), (psi + rnd() * 0.3).toFixed(3), F.toFixed(3), "0.050", "0.120"].join(","));
+        out.push(["STEP", tr, "0.0", (psi + rnd() * 0.1).toFixed(3), F.toFixed(3), "0.050", "0.120"].join(","));
       });
-    }));
+    });
     return out.join("\n");
   }
 
@@ -300,18 +295,18 @@ button.primary:hover { filter: brightness(1.1); color: var(--panel); }
       let nums;
       if (/^STEP/i.test(s)) {
         nums = s.split(",").slice(1).map(Number);
-        if (nums.length >= 4 && nums.slice(0, 4).every(isFinite)) pts.push({ trial: nums[0], cmm: nums[1], psi: nums[2], F: nums[3] });
+        if (nums.length >= 4 && nums.slice(0, 4).every(isFinite)) pts.push({ trial: nums[0], psi: nums[2], F: nums[3] });
         return;
       }
       nums = s.split(/[,\t;]+|\s+/).filter(Boolean).map(Number);
       if (!nums.every(isFinite)) return;
-      if (nums.length === 3) pts.push({ trial: 1, cmm: nums[0], psi: nums[1], F: nums[2] });
-      else if (nums.length === 4) pts.push({ trial: nums[0], cmm: nums[1], psi: nums[2], F: nums[3] });
+      if (nums.length === 2) pts.push({ trial: 1, psi: nums[0], F: nums[1] });
+      else if (nums.length === 3) pts.push({ trial: nums[0], psi: nums[1], F: nums[2] });
     });
-    // direction: compare with previous point of the same trial and contraction
+    // direction: compare with the previous point of the same trial
     const last = {};
     pts.forEach(p => {
-      const k = p.trial + "|" + p.cmm, prev = last[k];
+      const k = p.trial, prev = last[k];
       p.dir = prev && p.psi < prev.psi - 0.3 ? "down" : (prev && prev.dir === "down" && Math.abs(p.psi - prev.psi) <= 0.3 ? "down" : "up");
       last[k] = p;
       p.P = p.psi * KPA;
@@ -344,7 +339,7 @@ button.primary:hover { filter: brightness(1.1); color: var(--panel); }
   // ---------- update ----------
   function update() {
     const pts = parse($("raw").value);
-    const L0 = +$("L0").value || 1, D0 = +$("D0").value || 0, thDeg = parseFloat($("thetaIn").value);
+    const D0 = +$("D0").value || 0, thDeg = parseFloat($("thetaIn").value);
     const th = thDeg * Math.PI / 180;
     const c1Ideal = isFinite(th) ? Math.PI * D0 * D0 / 4 * (3 * Math.cos(th) ** 2 - 1) * 1e-3 : NaN; // N per kPa
     const useOff = $("offset").checked, psiAxis = $("unit").value === "psi";
@@ -356,32 +351,29 @@ button.primary:hover { filter: brightness(1.1); color: var(--panel); }
       st.textContent = $("raw").value.trim() ? "Not enough readings found. Paste the STEP lines from the Serial Monitor." : "Paste STEP lines to draw the graph.";
       ["sC1", "sC2", "sR2", "sRM", "sEf"].forEach(id => $(id).textContent = "–");
       ["th", "tb", "calc", "allRows", "legend1"].forEach(id => $(id).innerHTML = "");
-      $("eq").textContent = "–"; $("eqNote").textContent = ""; $("aOut").textContent = "–";
+      $("eq").textContent = "–"; $("eqNote").textContent = "";
       FIT = null; updatePredict(); persist();
       drawAll(); return;
     }
 
-    pts.forEach(p => p.eps = p.cmm / L0);
-    const levels = [...new Set(pts.map(p => p.cmm))].sort((a, b) => a - b);
-    const nLevels = levels.length;
-    const rows = pts.map(p => useOff ? [p.P, -p.P * p.eps, 1] : [p.P, -p.P * p.eps]);
-    let c = lsq(rows, pts.map(p => p.F));
-    let warn = "";
-    if (!c) { c = lsq(pts.map(p => useOff ? [p.P, 1] : [p.P]), pts.map(p => p.F)); c = useOff ? [c[0], 0, c[1]] : [c[0], 0]; warn = " Only one contraction held, so c₂ can't be found; hold at least two lengths."; }
-    const [c1, c2] = c, c0 = useOff ? c[2] : 0;
-    const pred = p => p.P * (c1 - c2 * p.eps) + c0;
+    const trials = [...new Set(pts.map(p => p.trial))].sort((a, b) => a - b);
+    const ci = p => trials.indexOf(p.trial);
+    let c = lsq(pts.map(p => useOff ? [p.P, 1] : [p.P]), pts.map(p => p.F)) || [0, 0];
+    const c1 = c[0], c0 = useOff ? c[1] : 0;
+    const pred = p => p.P * c1 + c0;
     const res = pts.map(p => p.F - pred(p));
     const Fm = mean(pts.map(p => p.F));
     const ssr = res.reduce((s, r) => s + r * r, 0), sst = pts.reduce((s, p) => s + (p.F - Fm) ** 2, 0);
     const R2 = sst > 0 ? 1 - ssr / sst : 0, rmse = Math.sqrt(ssr / pts.length);
     const eff = c1Ideal > 0 ? c1 / c1Ideal : NaN;
-    FIT = { c1, c2, c0, L0, R2, n: pts.length, maxPsi: Math.max(...pts.map(p => p.psi)), maxMm: Math.max(...pts.map(p => p.cmm)), example: isExample };
+    const maxF = Math.max(...pts.map(p => p.F)), maxPsi = Math.max(...pts.map(p => p.psi));
+    FIT = { c1, c2: 0, c0, L0: 114, R2, n: pts.length, maxPsi, example: isExample };
 
     // the fit runs in kPa; shown per psi since that's what the gauge reads
     $("sC1").innerHTML = f(c1 * KPA, 3) + "<small>N/psi</small>";
-    $("sC1s").textContent = "force per psi at full length (" + f(c1, 4) + " N/kPa)";
-    $("sC2").innerHTML = f(c2 * KPA, 3) + "<small>N/psi</small>";
-    $("sC2s").textContent = nLevels > 1 ? "lost per psi per unit of ε (" + f(c2, 4) + " N/kPa)" : "needs 2+ contractions";
+    $("sC1s").textContent = "force added per psi (" + f(c1, 4) + " N/kPa)";
+    $("sC2").innerHTML = f(maxF, 1) + "<small>N</small>";
+    $("sC2s").textContent = "highest reading, up to " + f(maxPsi, 1) + " psi";
     $("sR2").textContent = f(R2, 3);
     $("sR2s").innerHTML = "gate ≥ 0.90: <span class='gate " + (R2 >= 0.9 ? "ok'>✓ passes" : "no'>✗ below") + "</span>";
     $("sRM").innerHTML = f(rmse, 2) + "<small>N</small>";
@@ -390,120 +382,99 @@ button.primary:hover { filter: brightness(1.1); color: var(--panel); }
     $("sEfs").textContent = isFinite(eff) ? "ideal c₁ = " + f(c1Ideal * KPA, 3) + " N/psi" : "enter D and the braid angle";
 
     const offTxt = useOff ? (c0 >= 0 ? " + " : " − ") + f(Math.abs(c0), 2) : "";
-    $("eq").textContent = "F [N] = P [psi] · (" + f(c1 * KPA, 3) + " − " + f(c2 * KPA, 3) + " · ε)" + offTxt + "    or, in kPa:  F = P · (" + f(c1, 4) + " − " + f(c2, 4) + " · ε)" + offTxt;
+    $("eq").textContent = "F [N] = " + f(c1 * KPA, 3) + " · P [psi]" + offTxt;
     const pth = useOff && c0 < 0 ? -c0 / c1 : 0;
-    $("eqNote").textContent = "ε = contraction ÷ L₀ (0.10 = 10%)." +
-      (c2 > 0 ? " Predicted free contraction at high pressure: ε = c₁ ÷ c₂ = " + f(c1 / c2 * 100, 1) + "% (" + f(c1 / c2 * L0, 1) + " mm). Check it against your free-contraction test." : "") +
-      (useOff ? " c₀ = " + f(c0, 2) + " N is the offset from the fit. It comes from your own data, not a set value: a negative c₀ means the balloon has to fill before the muscle pulls." : "") +
-      (pth > 0 ? " Threshold: the muscle starts pulling at about " + f(pth / KPA, 1) + " psi (" + f(pth, 0) + " kPa)." : "") +
-      (isExample ? " These are made-up example numbers." : "") + warn;
+    $("eqNote").textContent = "c₁ = " + f(c1 * KPA, 3) + " N/psi is the slope: each extra psi adds that many newtons." +
+      (useOff ? " c₀ = " + f(c0, 2) + " N is where the line crosses zero pressure; a negative c₀ means the balloon has to fill before the muscle pulls." : "") +
+      (pth > 0 ? " The muscle starts pulling at about " + f(pth / KPA, 1) + " psi." : "") +
+      (isExample ? " These are made-up example numbers." : "");
 
-    // per-level table
-    const levelInfo = levels.map((cmm, i) => {
-      const lp = pts.filter(p => p.cmm === cmm);
-      const line = lp.length > 1 ? lsq(lp.map(p => [p.P, 1]), lp.map(p => p.F)) : null;
-      const trials = [...new Set(lp.map(p => p.trial))];
-      const slopes = trials.map(t => { const tp = lp.filter(p => p.trial === t); return tp.length > 1 ? lsq(tp.map(p => [p.P, 1]), tp.map(p => p.F)) : null; }).filter(Boolean).map(s => s[0]);
-      const cv = slopes.length > 1 ? sd(slopes) / Math.abs(mean(slopes)) * 100 : NaN;
-      // hysteresis: down points vs straight line through up points
-      const upP = lp.filter(p => p.dir === "up"), dnP = lp.filter(p => p.dir === "down");
+    // per-trial table
+    const info = trials.map((t, i) => {
+      const tp = pts.filter(p => p.trial === t);
+      const line = tp.length > 1 ? lsq(tp.map(p => [p.P, 1]), tp.map(p => p.F)) : null;
+      const upP = tp.filter(p => p.dir === "up"), dnP = tp.filter(p => p.dir === "down");
       let hys = NaN;
       if (upP.length > 1 && dnP.length) {
         const u = lsq(upP.map(p => [p.P, 1]), upP.map(p => p.F));
-        if (u) hys = mean(dnP.map(p => Math.abs(p.F - (u[0] * p.P + u[1])))) / Math.max(mean(lp.map(p => p.F)), 1e-6) * 100;
+        if (u) hys = mean(dnP.map(p => Math.abs(p.F - (u[0] * p.P + u[1])))) / Math.max(mean(tp.map(p => p.F)), 1e-6) * 100;
       }
-      let ssl = 0, stl = 0; const m = mean(lp.map(p => p.F));
-      lp.forEach(p => { ssl += (p.F - pred(p)) ** 2; stl += (p.F - m) ** 2; });
-      return { cmm, i, lp, line, trials, slopes, cv, hys, maxF: Math.max(...lp.map(p => p.F)) };
+      return { t, i, tp, line, hys, maxF: Math.max(...tp.map(p => p.F)) };
     });
-    $("th").innerHTML = "<tr><th>Contraction</th><th>ε</th><th>Readings</th><th>Trials</th><th>Max force (N)</th><th>Slope (N/psi)</th><th>Model slope c₁ − c₂ε (N/psi)</th><th>Repeatability</th><th>Hysteresis</th></tr>";
-    $("tb").innerHTML = levelInfo.map(L => "<tr><td><span class='dot' style='background:" + colorFor(L.i) + "'></span>" + f(L.cmm, 1) + " mm</td>" +
-      "<td class='num'>" + f(L.cmm / L0 * 100, 1) + "%</td><td class='num'>" + L.lp.length + "</td><td class='num'>" + L.trials.length + "</td>" +
-      "<td class='num'>" + f(L.maxF, 2) + "</td><td class='num'>" + (L.line ? f(L.line[0] * KPA, 3) : "–") + "</td>" +
-      "<td class='num'>" + f((c1 - c2 * L.cmm / L0) * KPA, 3) + "</td>" +
-      "<td class='num'>" + (isFinite(L.cv) ? f(L.cv, 1) + "% <span class='gate " + (L.cv <= 10 ? "ok'>✓" : "no'>✗") + "</span>" : "1 trial") + "</td>" +
-      "<td class='num'>" + (isFinite(L.hys) ? f(L.hys, 1) + "%" : "no down steps") + "</td></tr>").join("");
+    const slopes = info.filter(x => x.line).map(x => x.line[0]);
+    const cv = slopes.length > 1 ? sd(slopes) / Math.abs(mean(slopes)) * 100 : NaN;
+    $("th").innerHTML = "<tr><th>Trial</th><th>Readings</th><th>Max force (N)</th><th>Slope (N/psi)</th><th>Hysteresis</th></tr>";
+    $("tb").innerHTML = info.map(x => "<tr><td><span class='dot' style='background:" + colorFor(x.i) + "'></span>Trial " + x.t + "</td>" +
+      "<td class='num'>" + x.tp.length + "</td><td class='num'>" + f(x.maxF, 2) + "</td><td class='num'>" + (x.line ? f(x.line[0] * KPA, 3) : "–") + "</td>" +
+      "<td class='num'>" + (isFinite(x.hys) ? f(x.hys, 1) + "%" : "no down steps") + "</td></tr>").join("") +
+      "<tr><td><b>Repeatability</b></td><td colspan='4'>" + (isFinite(cv) ? "slopes differ by " + f(cv, 1) + "% <span class='gate " + (cv <= 10 ? "ok'>✓ target ≤ 10%" : "no'>✗ target ≤ 10%") + "</span>" : "needs 2+ trials") + "</td></tr>";
 
     // worked calculation
     const n = pts.length, p0 = pts[0];
     $("calc").innerHTML =
       "<div class='card'><h3>The fit</h3><ol>" +
-      "<li><span>Each reading becomes one row: P, −P·ε" + (useOff ? ", 1" : "") + " → F</span><code>first: " + f(p0.P, 1) + ", " + f(-p0.P * p0.eps, 2) + (useOff ? ", 1" : "") + " → " + f(p0.F, 2) + " N</code></li>" +
-      "<li><span>Least squares on all " + n + " rows (the same as this MATLAB)</span><code>X = [P, -P.*eps" + (useOff ? ", ones(size(P))" : "") + "]; c = X \\ F;</code></li>" +
-      "<li><span>Result</span><code>c₁ = " + f(c1, 4) + ", c₂ = " + f(c2, 4) + (useOff ? ", c₀ = " + f(c0, 2) + " N" : "") + "</code></li>" +
+      "<li><span>Each reading becomes one row: P" + (useOff ? ", 1" : "") + " → F</span><code>first: " + f(p0.P, 1) + " kPa" + (useOff ? ", 1" : "") + " → " + f(p0.F, 2) + " N</code></li>" +
+      "<li><span>Least squares on all " + n + " rows (the same as this MATLAB)</span><code>X = [P" + (useOff ? ", ones(size(P))" : "") + "]; c = X \\ F;</code></li>" +
+      "<li><span>Result</span><code>c₁ = " + f(c1, 4) + " N/kPa = " + f(c1 * KPA, 3) + " N/psi" + (useOff ? ", c₀ = " + f(c0, 2) + " N" : "") + "</code></li>" +
       "<li><span>R² = 1 − Σ(F − F̂)² ÷ Σ(F − F̄)²</span><code>1 − " + f(ssr, 1) + " ÷ " + f(sst, 1) + " = " + f(R2, 3) + "</code></li>" +
       "<li><span>RMSE = √( Σ(F − F̂)² ÷ n )</span><code>√( " + f(ssr, 1) + " ÷ " + n + " ) = " + f(rmse, 2) + " N</code></li></ol></div>" +
       "<div class='card'><h3>Ideal muscle and efficiency</h3><ol>" +
       "<li><span>Braid angle θ (given in lab), contracted diameter D</span><code>θ = " + (isFinite(thDeg) ? f(thDeg, 1) + "°" : "–") + ", D = " + f(D0, 1) + " mm</code></li>" +
-      "<li><span>Ideal c₁ = πD²/4 · (3cos²θ − 1), mm²·kPa → N (× 0.001)</span><code>" + f(Math.PI * D0 * D0 / 4, 1) + " × " + f(3 * Math.cos(th) ** 2 - 1, 3) + " × 0.001 = " + f(c1Ideal, 4) + " N/kPa</code></li>" +
-      "<li><span>Efficiency = fitted c₁ ÷ ideal c₁</span><code>" + f(c1, 4) + " ÷ " + f(c1Ideal, 4) + " = " + (isFinite(eff) ? f(eff * 100, 0) + "%" : "–") + "</code></li>" +
-      "<li><span>Pressure conversion</span><code>kPa = psi × 6.895</code></li>" +
-      "<li><span>Per psi: multiply by 6.895</span><code>c₁ = " + f(c1 * KPA, 3) + " N/psi, c₂ = " + f(c2 * KPA, 3) + " N/psi, ideal c₁ = " + f(c1Ideal * KPA, 3) + " N/psi</code></li></ol></div>";
-
+      "<li><span>Ideal c₁ = πD²/4 · (3cos²θ − 1), mm²·kPa → N (× 0.001)</span><code>" + f(Math.PI * D0 * D0 / 4, 1) + " × " + (isFinite(th) ? f(3 * Math.cos(th) ** 2 - 1, 3) : "–") + " × 0.001 = " + (isFinite(c1Ideal) ? f(c1Ideal, 4) : "–") + " N/kPa</code></li>" +
+      "<li><span>Efficiency = fitted c₁ ÷ ideal c₁</span><code>" + f(c1, 4) + " ÷ " + (isFinite(c1Ideal) ? f(c1Ideal, 4) : "–") + " = " + (isFinite(eff) ? f(eff * 100, 0) + "%" : "–") + "</code></li>" +
+      "<li><span>Pressure conversion</span><code>kPa = psi × 6.895</code></li></ol></div>";
 
     // all-points table
-    $("allRows").innerHTML = pts.map(p => "<tr><td class='num'>" + p.trial + "</td><td class='num'>" + f(p.cmm, 1) + "</td><td class='num'>" + f(p.eps * 100, 1) + "</td><td class='num'>" + f(p.P, 1) + "</td><td>" + (p.dir === "up" ? "rising" : "falling") + "</td><td class='num'>" + f(p.F, 2) + "</td><td class='num'>" + f(pred(p), 2) + "</td><td class='num'>" + f(p.F - pred(p), 2) + "</td></tr>").join("");
+    $("allRows").innerHTML = pts.map(p => "<tr><td class='num'>" + p.trial + "</td><td class='num'>" + f(p.psi, 2) + "</td><td>" + (p.dir === "up" ? "rising" : "falling") + "</td><td class='num'>" + f(p.F, 2) + "</td><td class='num'>" + f(pred(p), 2) + "</td><td class='num'>" + f(p.F - pred(p), 2) + "</td></tr>").join("");
 
     // legend
-    $("legend1").innerHTML = levelInfo.map(L => "<span>" + shapeSvg(SHAPES[L.i % 5], colorFor(L.i), true) + f(L.cmm, 1) + " mm (ε " + f(L.cmm / L0 * 100, 0) + "%)</span>").join("") +
+    $("legend1").innerHTML = info.map(x => "<span>" + shapeSvg(SHAPES[x.i % 5], colorFor(x.i), true) + "Trial " + x.t + "</span>").join("") +
       "<span>" + shapeSvg("circle", cssv("--muted"), false) + "falling pressure</span>" +
+      ($("fitLine").checked ? "<span><svg width='20' height='12'><line x1='0' y1='6' x2='20' y2='6' stroke='" + cssv("--muted") + "' stroke-width='2'/></svg>line of best fit</span>" : "") +
       ($("ideal").checked && c1Ideal > 0 ? "<span><svg width='20' height='12'><line x1='0' y1='6' x2='20' y2='6' stroke='" + cssv("--muted") + "' stroke-width='1.5' stroke-dasharray='4 3'/></svg>ideal</span>" : "");
 
     const xs = p => psiAxis ? p.psi : p.P;
     const Pmax = Math.max(...pts.map(p => p.P));
+    const P1 = Math.max(useOff && c0 < 0 ? -c0 / Math.max(c1, 1e-6) : 0, 0);
     plots.c1 = {
       xLabel: psiAxis ? "Pressure (psi)" : "Pressure (kPa)", yLabel: "Force (N)",
-      points: pts.map(p => ({ x: xs(p), y: p.F, ci: levels.indexOf(p.cmm), hollow: p.dir === "down",
-        tip: "<b>" + f(p.cmm, 1) + " mm</b> · trial " + p.trial + " · " + (p.dir === "up" ? "rising" : "falling") + "<br>" + f(p.P, 0) + " kPa (" + f(p.psi, 1) + " psi) → " + f(p.F, 2) + " N<br>model " + f(pred(p), 2) + " N" })),
-      lines: (!$("fitLine").checked ? [] : levelInfo).map(L => {
-        const e = L.cmm / L0, P1 = Math.max(useOff && c0 < 0 ? -c0 / Math.max(c1 - c2 * e, 1e-6) : 0, 0);
-        return { pts: [[P1, P1 * (c1 - c2 * e) + c0], [Pmax, Pmax * (c1 - c2 * e) + c0]].map(q => [psiAxis ? q[0] / KPA : q[0], q[1]]), ci: L.i, label: f(e * 100, 0) + "%" };
-      }).concat($("ideal").checked && c1Ideal > 0 ? [{ pts: [[0, 0], [Pmax, Pmax * c1Ideal]].map(q => [psiAxis ? q[0] / KPA : q[0], q[1]]), dash: true, label: "ideal" }] : [])
+      points: pts.map(p => ({ x: xs(p), y: p.F, ci: ci(p), hollow: p.dir === "down",
+        tip: "<b>Trial " + p.trial + "</b> · " + (p.dir === "up" ? "rising" : "falling") + "<br>" + f(p.psi, 2) + " psi → " + f(p.F, 2) + " N<br>line " + f(pred(p), 2) + " N" })),
+      lines: ($("fitLine").checked ? [{ pts: [[P1, P1 * c1 + c0], [Pmax, Pmax * c1 + c0]].map(q => [psiAxis ? q[0] / KPA : q[0], q[1]]), label: "fit" }] : [])
+        .concat($("ideal").checked && c1Ideal > 0 ? [{ pts: [[0, 0], [Pmax, Pmax * c1Ideal]].map(q => [psiAxis ? q[0] / KPA : q[0], q[1]]), dash: true, label: "ideal" }] : [])
     };
     const mx = Math.max(...pts.map(p => Math.max(p.F, pred(p)))) * 1.08;
     plots.c2 = {
       xLabel: "Predicted force (N)", yLabel: "Measured force (N)", square: mx,
-      points: pts.map(p => ({ x: pred(p), y: p.F, ci: levels.indexOf(p.cmm), hollow: p.dir === "down",
-        tip: "<b>" + f(p.cmm, 1) + " mm</b> · trial " + p.trial + "<br>predicted " + f(pred(p), 2) + " N, measured " + f(p.F, 2) + " N" })),
+      points: pts.map(p => ({ x: pred(p), y: p.F, ci: ci(p), hollow: p.dir === "down",
+        tip: "<b>Trial " + p.trial + "</b><br>predicted " + f(pred(p), 2) + " N, measured " + f(p.F, 2) + " N" })),
       lines: [{ pts: [[0, 0], [mx, mx]], dash: true }], band: mx
     };
 
     updatePredict(); persist();
     st.className = "status";
-    st.textContent = pts.length + " readings · " + nLevels + " contraction" + (nLevels > 1 ? "s" : "") + " · " + new Set(pts.map(p => p.trial)).size + " trial(s).";
+    st.textContent = pts.length + " readings · " + trials.length + " trial" + (trials.length > 1 ? "s" : "") + ".";
     drawAll();
   }
 
   // ---------- predictor ----------
-  const forceAt = (P, eps) => P * (FIT.c1 - FIT.c2 * eps) + FIT.c0;
   function updatePredict() {
     const out = ["pF", "pMath", "tP", "tMath"];
-    if (!FIT) { out.forEach(id => $(id).textContent = "–"); $("pTable").innerHTML = ""; $("pWarn").hidden = true; updateModelCode(); return; }
-    const psi = Math.max(+$("pPsi").value || 0, 0), P = psi * KPA, L0 = FIT.L0;
-    const xin = Math.max(+$("pX").value || 0, 0), pct = $("pXu").value === "pct";
-    const mm = pct ? xin / 100 * L0 : xin, eps = mm / L0;
-    const F = forceAt(P, eps), Fc = Math.max(F, 0);
+    if (!FIT) { out.forEach(id => $(id).textContent = "–"); $("pWarn").hidden = true; updateModelCode(); return; }
+    const psi = Math.max(+$("pPsi").value || 0, 0), P = psi * KPA;
+    const F = P * FIT.c1 + FIT.c0, Fc = Math.max(F, 0);
     $("pF").textContent = f(Fc, 2) + " N";
-    $("pMath").textContent = "F = P(c₁ − c₂ε) + c₀ = " + f(P, 1) + " × (" + f(FIT.c1, 4) + " − " + f(FIT.c2, 4) + " × " + f(eps, 4) + ") " + (FIT.c0 >= 0 ? "+ " : "− ") + f(Math.abs(FIT.c0), 2) + " = " + f(F, 2) + " N" + (F < 0 ? " → 0 (below the threshold, the muscle doesn't pull)" : "");
+    $("pMath").textContent = "F = c₁·P + c₀ = " + f(FIT.c1 * KPA, 3) + " × " + f(psi, 1) + " " + (FIT.c0 >= 0 ? "+ " : "− ") + f(Math.abs(FIT.c0), 2) + " = " + f(F, 2) + " N" + (F < 0 ? " → 0 (below the threshold, the muscle doesn't pull)" : "");
     const warn = [];
     if (psi > FIT.maxPsi * 1.05) warn.push("Above the highest pressure you tested (" + f(FIT.maxPsi, 1) + " psi), so this is an extrapolation.");
-    if (mm > FIT.maxMm * 1.05) warn.push("More contraction than you tested (" + f(FIT.maxMm, 1) + " mm), so this is an extrapolation.");
     if (FIT.example) warn.push("These numbers come from the made-up example data.");
     $("pWarn").textContent = warn.join(" "); $("pWarn").hidden = !warn.length;
-    // pressure needed
-    const tF = Math.max(+$("tF").value || 0, 0), slope = FIT.c1 - FIT.c2 * eps;
-    if (slope > 0) {
-      const Preq = (tF - FIT.c0) / slope;
+    const tF = Math.max(+$("tF").value || 0, 0);
+    if (FIT.c1 > 0) {
+      const Preq = (tF - FIT.c0) / FIT.c1;
       $("tP").textContent = f(Preq / KPA, 1) + " psi";
-      $("tMath").textContent = "P = (F − c₀) ÷ (c₁ − c₂ε) = (" + f(tF, 1) + " " + (FIT.c0 >= 0 ? "− " : "+ ") + f(Math.abs(FIT.c0), 2) + ") ÷ " + f(slope, 4) + " = " + f(Preq, 0) + " kPa = " + f(Preq / KPA, 1) + " psi" + (Preq / KPA > FIT.maxPsi * 1.05 ? ". That is above the highest pressure you tested (" + f(FIT.maxPsi, 1) + " psi), so treat it as an estimate." : "");
-    } else {
-      $("tP").textContent = "not possible";
-      $("tMath").textContent = "At " + f(eps * 100, 1) + "% contraction the muscle is at or past its free contraction (c₁ ÷ c₂ = " + f(FIT.c1 / FIT.c2 * 100, 1) + "%), so no pressure makes it pull.";
-    }
-    // table across contraction
-    const free = FIT.c2 > 0 ? FIT.c1 / FIT.c2 : 0.3, rows = [];
-    for (let k = 0; k <= 8; k++) { const e = free * k / 8; rows.push("<tr><td class='num'>" + f(e * L0, 1) + "</td><td class='num'>" + f(e * 100, 1) + "%</td><td class='num'>" + f(Math.max(forceAt(P, e), 0), 2) + "</td></tr>"); }
-    $("pTable").innerHTML = rows.join("");
+      $("tMath").textContent = "P = (F − c₀) ÷ c₁ = (" + f(tF, 1) + " " + (FIT.c0 >= 0 ? "− " : "+ ") + f(Math.abs(FIT.c0), 2) + ") ÷ " + f(FIT.c1 * KPA, 3) + " = " + f(Preq / KPA, 1) + " psi" + (Preq / KPA > FIT.maxPsi * 1.05 ? ". That is above the highest pressure you tested (" + f(FIT.maxPsi, 1) + " psi), so treat it as an estimate." : "");
+    } else { $("tP").textContent = "not possible"; $("tMath").textContent = "The fitted slope is not positive, so more pressure doesn't add force. Check the data."; }
     updateModelCode();
   }
   function modelObj() {
@@ -511,7 +482,7 @@ button.primary:hover { filter: brightness(1.1); color: var(--panel); }
   }
   function updateModelCode() { const m = modelObj(); $("modelCode").value = m ? "JAWSMODEL:" + JSON.stringify(m) : ""; }
   function persist() {
-    try { localStorage.setItem(SAVE, JSON.stringify({ raw: isExample ? null : $("raw").value, L0: $("L0").value, D0: $("D0").value, theta: $("thetaIn").value, name: $("mname").value, offset: $("offset").checked })); } catch (e) {}
+    try { localStorage.setItem(SAVE, JSON.stringify({ raw: isExample ? null : $("raw").value, D0: $("D0").value, theta: $("thetaIn").value, name: $("mname").value, offset: $("offset").checked })); } catch (e) {}
   }
   const say = (msg, err) => { $("modelStatus").className = "status" + (err ? " err" : ""); $("modelStatus").textContent = msg; };
   $("saveModel").addEventListener("click", () => {
@@ -525,8 +496,7 @@ button.primary:hover { filter: brightness(1.1); color: var(--panel); }
     try { await navigator.clipboard.writeText($("modelCode").value); say("Copied. Paste it into the jaw calculator's model box."); }
     catch (e) { $("modelCode").select(); say("Copying was blocked; the code is selected below, so press Ctrl+C.", true); }
   });
-  ["pPsi", "pX", "tF"].forEach(id => $(id).addEventListener("input", updatePredict));
-  $("pXu").addEventListener("change", () => { if (FIT) { const v = +$("pX").value || 0; $("pX").value = $("pXu").value === "pct" ? f(v / FIT.L0 * 100, 1) : f(v / 100 * FIT.L0, 1); } updatePredict(); });
+  ["pPsi", "tF"].forEach(id => $(id).addEventListener("input", updatePredict));
   $("mname").addEventListener("input", () => { updateModelCode(); persist(); });
 
   function shapeSvg(shape, color, filled) {
@@ -747,7 +717,7 @@ button.primary:hover { filter: brightness(1.1); color: var(--panel); }
   // ---------- wiring ----------
   let timer; const later = () => { clearTimeout(timer); timer = setTimeout(update, 120); };
   $("raw").addEventListener("input", () => { if (isExample) { isExample = false; $("exampleTag").hidden = true; } later(); });
-  ["L0", "D0", "thetaIn"].forEach(id => $(id).addEventListener("input", later));
+  ["D0", "thetaIn"].forEach(id => $(id).addEventListener("input", later));
   ["offset", "ideal", "fitLine", "unit"].forEach(id => $(id).addEventListener("change", update));
   $("clearBtn").addEventListener("click", () => {
     const b = $("clearBtn");
@@ -762,7 +732,7 @@ button.primary:hover { filter: brightness(1.1); color: var(--panel); }
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(drawAll);
   let saved = null;
   try { saved = JSON.parse(localStorage.getItem(SAVE)); } catch (e) {}
-  if (saved) { if (saved.theta) $("thetaIn").value = saved.theta; ["L0", "D0"].forEach(k => { if (saved[k]) $(k).value = saved[k]; }); $("mname").value = saved.name || ""; $("offset").checked = saved.offset !== false; }
+  if (saved) { if (saved.theta) $("thetaIn").value = saved.theta; ["D0"].forEach(k => { if (saved[k]) $(k).value = saved[k]; }); $("mname").value = saved.name || ""; $("offset").checked = saved.offset !== false; }
   if (saved && saved.raw) { $("raw").value = saved.raw; isExample = false; $("exampleTag").hidden = true; }
   else { $("raw").value = example(); isExample = true; }
   update();
