@@ -120,6 +120,22 @@ button:hover { border-color: var(--air); color: var(--air); }
   .canvas-box { height: 300px; }
 }
 code, kbd, pre, textarea, input, select, button { font-family: var(--font-body); }
+#run { padding: 20px 22px; }
+#run h2 { margin: 0 0 12px; }
+#run .runtop { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+#run .livebox { background: var(--bg); border: 1px solid var(--line); border-radius: 3px; padding: 10px 14px; margin: 12px 0; display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; }
+#run .livebox .k { font-size: .82rem; color: var(--muted); }
+#run .livebox .v { font-size: 2rem; font-variant-numeric: tabular-nums; color: var(--air); line-height: 1.2; }
+#run .livebox .v small { font-size: .9rem; color: var(--muted); margin-left: 4px; }
+#run .steps { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+#run .step { border: 1px solid var(--line); border-radius: 3px; padding: 12px; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+#run .step b { color: var(--air); }
+#run .step p { margin: 0; font-size: .85rem; color: var(--muted); }
+#run .buttons { display: flex; gap: 8px; flex-wrap: wrap; }
+#run button.rec { background: var(--bad, #b3261e); color: #fff; border-color: transparent; }
+#run .msg { margin-top: 10px; font-size: .9rem; }
+#run .msg.err { color: var(--bad, #b3261e); }
+@media (max-width: 820px) { #run .steps { grid-template-columns: minmax(0, 1fr); } }
 </style>
 </head>
 <body>
@@ -130,6 +146,28 @@ code, kbd, pre, textarea, input, select, button { font-family: var(--font-body);
     <p>Fill the muscle, pinch the air line shut, and see how fast the pressure drops. A muscle that leaks loses force while the jaw squeezes. τ (tau) is the main number: the seconds it takes to lose about 63% of the pressure, so <b>bigger τ = slower leak</b>.</p>
   <p class="howto"><a href="https://drive.google.com/file/d/1fF00G31CKlRnlN5swF3SZMw2_DQHdNsM/view?usp=sharing" target="_blank" rel="noopener">How to use this page</a> (step-by-step guide in Google Drive, Rowan sign-in needed)</p>
   </header>
+
+  <section class="panel" id="run">
+    <h2>Run the test</h2>
+    <div class="runtop">
+      <button type="button" class="primary" id="connectBtn">Connect Arduino</button>
+      <span class="status" id="connState">Plug in the test stand's Arduino, close the Arduino IDE, then click Connect (Chrome or Edge).</span>
+    </div>
+    <div class="livebox"><span class="k">Pressure now</span><span class="v" id="livePsi">–<small>psi</small></span></div>
+    <div class="steps">
+      <div class="step">
+        <b>1. Zero</b>
+        <p>Muscle hanging free and empty.</p>
+        <div class="buttons"><button type="button" id="zeroBtn" disabled>Zero</button></div>
+      </div>
+      <div class="step">
+        <b>2. Leak test (30 s)</b>
+        <p>Click Start, fill the muscle with the compressor, then pinch the air line shut. Don't touch anything until it finishes.</p>
+        <div class="buttons"><button type="button" id="leakBtn" disabled>Start leak test</button></div>
+      </div>
+    </div>
+    <div class="msg" id="runMsg"></div>
+  </section>
 
   <section class="panel chart-panel">
     <span class="example-tag" id="exampleTag" hidden></span>
@@ -163,8 +201,8 @@ code, kbd, pre, textarea, input, select, button { font-family: var(--font-body);
 
   <section class="panel input-panel">
     <div>
-      <h2>Serial Monitor output</h2>
-      <p class="hint">Type <b>k</b> in the Serial Monitor, wait 30 seconds, and paste the line that starts with <b>DATA</b>. Paste more DATA lines to average several tests.</p>
+      <h2>Test data</h2>
+      <p class="hint">Filled in for you when you run the test above. If you used the Serial Monitor instead, type <b>k</b>, wait 30 seconds, and paste the line that starts with <b>DATA</b>.</p>
       <textarea id="raw" spellcheck="false" aria-label="Serial Monitor output"></textarea>
     </div>
     <div class="side">
@@ -587,6 +625,93 @@ code, kbd, pre, textarea, input, select, button { font-family: var(--font-body);
       if (x + 120 < W) item((x0, y0) => { ctx.strokeStyle = trace; ctx.lineWidth = 1.25; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x0 + 20, y0); ctx.stroke(); }, "Each test");
     }
   }
+
+  // ---------- run the test from the browser (Web Serial) ----------
+  const ser = { port: null, reader: null, writer: null, ready: false, leak: false, lastLine: 0, t0: 0 };
+  const runMsg = (m, err) => { $("runMsg").textContent = m; $("runMsg").className = "msg" + (err ? " err" : ""); };
+  function serSetUI() {
+    const on = !!ser.port;
+    $("connectBtn").textContent = on ? "Disconnect" : "Connect Arduino";
+    $("zeroBtn").disabled = !on || ser.leak;
+    $("leakBtn").disabled = !on;
+    $("leakBtn").textContent = ser.leak ? "Stop early" : "Start leak test";
+    $("leakBtn").classList.toggle("rec", ser.leak);
+    if (!on) $("livePsi").innerHTML = "–<small>psi</small>";
+  }
+  async function serSend(cmd) { if (ser.writer) { try { await ser.writer.write(cmd + "\n"); } catch (e) { runMsg("Couldn't talk to the Arduino. Reconnect it.", true); } } }
+  function serLine(line) {
+    ser.lastLine = performance.now();
+    if (!line) return;
+    let m;
+    if ((m = line.match(/^LIVE,[^,]*,(-?[\d.]+)/))) { $("livePsi").innerHTML = (+m[1]).toFixed(2) + "<small>psi</small>"; return; }
+    if (/^DATA,/.test(line)) {
+      if (raw.value && !raw.value.endsWith("\n")) raw.value += "\n";
+      raw.value += line + "\n";
+      update();
+      return;
+    }
+    if (/^# zeroed/.test(line)) { if (!ser.ready) { ser.ready = true; serSend("l1"); } runMsg("Zeroed. Click Start leak test when ready."); return; }
+    if (/^# leak test done/.test(line)) {
+      ser.leak = false; clearInterval(ser.tick); serSetUI(); serSend("l1");
+      const n = (raw.value.match(/^DATA,/gm) || []).length;
+      runMsg("Test " + n + " saved. Let the air out, then run it again (2 or 3 tests is good).");
+      return;
+    }
+  }
+  async function serConnect() {
+    if (ser.port) { try { await ser.reader.cancel(); } catch (e) {} return; }
+    if (!("serial" in navigator)) { runMsg("This browser can't talk to USB. Open this page in Chrome or Edge on a laptop.", true); return; }
+    try { ser.port = await navigator.serial.requestPort(); await ser.port.open({ baudRate: 115200 }); }
+    catch (e) {
+      ser.port = null;
+      if (e.name === "NotFoundError") return;
+      runMsg(e.name === "InvalidStateError" ? "The Arduino is already open in another tab." : "The Arduino is busy. Close the Arduino IDE and Serial Monitor, unplug and replug the USB, then try again.", true);
+      return;
+    }
+    const dec = new TextDecoderStream(); ser.readClosed = ser.port.readable.pipeTo(dec.writable).catch(() => {});
+    ser.reader = dec.readable.getReader();
+    const enc = new TextEncoderStream(); ser.writeClosed = enc.readable.pipeTo(ser.port.writable).catch(() => {});
+    ser.writer = enc.writable.getWriter();
+    ser.ready = false; ser.lastLine = performance.now();
+    $("connState").textContent = "Connected.";
+    serSetUI();
+    setTimeout(() => { if (ser.port && !ser.ready) serSend("t"); }, 3500);
+    clearInterval(ser.watch);
+    ser.watch = setInterval(() => {
+      if (!ser.port) return clearInterval(ser.watch);
+      $("connState").textContent = performance.now() - ser.lastLine > 6000 && !ser.leak
+        ? "Connected, but nothing is coming from the Arduino. Is the force\u2013pressure code uploaded?" : "Connected.";
+    }, 1000);
+    let buf = "";
+    try {
+      while (true) {
+        const { value, done } = await ser.reader.read();
+        if (done) break;
+        buf += value; let i;
+        while ((i = buf.indexOf("\n")) >= 0) { serLine(buf.slice(0, i).trim()); buf = buf.slice(i + 1); }
+      }
+    } catch (e) { runMsg("Arduino disconnected.", true); }
+    try { ser.reader.releaseLock(); } catch (e) {}
+    try { await ser.writer.close(); } catch (e) {}
+    try { await ser.readClosed; await ser.writeClosed; } catch (e) {}
+    try { await ser.port.close(); } catch (e) {}
+    ser.port = ser.reader = ser.writer = null; ser.leak = false; clearInterval(ser.watch); clearInterval(ser.tick);
+    $("connState").textContent = "Not connected.";
+    serSetUI();
+  }
+  $("connectBtn").addEventListener("click", serConnect);
+  $("zeroBtn").addEventListener("click", () => { runMsg("Zeroing… keep the muscle empty and still."); serSend("t"); });
+  $("leakBtn").addEventListener("click", () => {
+    if (ser.leak) { serSend("x"); runMsg("Stopping…"); return; }
+    ser.leak = true; ser.t0 = Date.now(); serSetUI();
+    serSend("l0"); serSend("k");
+    clearInterval(ser.tick);
+    ser.tick = setInterval(() => {
+      const left = Math.max(0, 30 - Math.floor((Date.now() - ser.t0) / 1000));
+      runMsg("Recording… fill the muscle now, then pinch the air line shut. " + left + " s left.");
+    }, 250);
+  });
+  if ("serial" in navigator) navigator.serial.addEventListener("disconnect", e => { if (e.target === ser.port) runMsg("Arduino unplugged.", true); });
 
   // ---------- wiring ----------
   let timer;
