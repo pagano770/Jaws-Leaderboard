@@ -123,6 +123,13 @@ button.primary:hover { filter: brightness(1.1); color: var(--panel); }
 #run button.rec { background: #b3261e; border-color: #b3261e; color: #fff; }
 #runMsg { margin-top: 10px; }
 @media (max-width: 820px) { #run .steps { grid-template-columns: minmax(0, 1fr); } }
+.stats.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.stats.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.stats .stat { box-shadow: none; }
+details.more > summary { cursor: pointer; font-size: 1.05rem; }
+details.more h3 { margin: 22px 0 8px; }
+.moregrid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 18px; }
+@media (max-width: 820px) { .moregrid, .stats.three, .stats.two { grid-template-columns: minmax(0, 1fr); } }
 </style>
 </head>
 <body>
@@ -165,66 +172,69 @@ button.primary:hover { filter: brightness(1.1); color: var(--panel); }
     <div class="status" id="runMsg"></div>
   </section>
 
-  <span class="tag" id="exampleTag">Showing made-up example data until you paste your own.</span>
+  <span class="tag" id="exampleTag">Showing made-up example data until you record your own.</span>
 
-  <section class="panel input">
-    <div>
-      <h2>1. Test data</h2>
-      <p class="hint">If you recorded with <b>Connect Arduino</b> above, your data is already here. If you used the Serial Monitor, copy everything in it and paste it here as is, with no formatting. Only the <b>STEP</b> lines are used, and everything else is skipped. You can also type rows by hand as <code>psi, newtons</code> or <code>trial, psi, newtons</code>.</p>
-      <textarea id="raw" spellcheck="false" aria-label="Serial Monitor output"></textarea>
-      <details style="margin-top:12px">
-        <summary>Every point as a table</summary>
-        <div class="table-scroll" style="margin-top:8px"><table><thead><tr><th>Trial</th><th>Pressure (psi)</th><th>Direction</th><th>Force (N)</th><th>Predicted (N)</th><th>Error (N)</th></tr></thead><tbody id="allRows"></tbody></table></div>
-      </details>
+  <section class="panel">
+    <h2>1. Your results</h2>
+    <div class="stats three">
+      <div class="panel stat"><div class="k">Force per psi</div><div class="v" id="sC1">–</div><div class="sub" id="sC1s"></div></div>
+      <div class="panel stat"><div class="k">Max force</div><div class="v" id="sC2">–</div><div class="sub" id="sC2s"></div></div>
+      <div class="panel stat"><div class="k">How straight (R²)</div><div class="v" id="sR2">–</div><div class="sub" id="sR2s"></div></div>
     </div>
-    <div class="side">
-      <div class="group"><b>Muscle</b>
-        <div class="row"><label for="mname">Name</label><input type="text" id="mname" maxlength="30" placeholder="e.g. Muscle 1"></div>
-        <div class="row"><label for="D0">Contracted diameter D (mm)</label><input type="number" id="D0" value="38.1" step="0.1"></div>
-        <div class="row"><label for="thetaIn">Braid angle θ (deg)</label><input type="number" id="thetaIn" step="0.1" placeholder="given in lab"></div>
-        <p class="hint" style="margin:4px 0 0">Use the contracted (inflated) diameter: 1.5 in = 38.1 mm. The braid angle is given to you in lab, so you don't measure it. These are only used for the ideal line.</p>
-      </div>
-      <div class="group"><b>Fit</b>
-        <label class="check"><input type="checkbox" id="offset" checked><span>Allow a threshold pressure<small>Adds c₀ so force can start above zero pressure. Real bladders need some pressure before they pull.</small></span></label>
-        <label class="check"><input type="checkbox" id="fitLine"><span>Show line of best fit<small>The fitted model as a line through the dots.</small></span></label>
-        <label class="check"><input type="checkbox" id="ideal" checked><span>Show the ideal line<small>πD²/4 · (3cos²θ − 1) · P, the upper limit.</small></span></label>
-        <div class="row"><label for="unit">Pressure axis</label><select id="unit"><option value="psi" selected>psi</option><option value="kpa">kPa</option></select></div>
-      </div>
-      <div class="buttons"><button id="clearBtn" type="button">Clear</button><button id="exBtn" type="button">Show example</button></div>
-      <div class="status" id="status"></div>
-    </div>
-  </section>
-
-  <section class="charts">
-    <div class="panel">
-      <h2>2. Force vs. pressure</h2>
-      <div class="legend" id="legend1"></div>
-      <div class="chart-wrap"><canvas id="c1" aria-label="Force versus pressure scatter with fitted lines"></canvas></div>
-    </div>
-    <div class="panel">
-      <h2>Measured vs. predicted</h2>
-      <div class="legend"><span><svg width="20" height="12"><rect width="20" height="12" fill="var(--air-soft)"/></svg>±15% band</span><span><svg width="20" height="12"><line x1="0" y1="6" x2="20" y2="6" stroke="var(--muted)" stroke-width="1.5" stroke-dasharray="4 3"/></svg>perfect fit</span></div>
-      <div class="chart-wrap"><canvas id="c2" aria-label="Parity plot of measured versus predicted force"></canvas></div>
-    </div>
-  </section>
-
-  <section class="stats">
-    <div class="panel stat"><div class="k">c₁</div><div class="v" id="sC1">–</div><div class="sub" id="sC1s"></div></div>
-    <div class="panel stat"><div class="k">Max force</div><div class="v" id="sC2">–</div><div class="sub" id="sC2s"></div></div>
-    <div class="panel stat"><div class="k">R² of the fit</div><div class="v" id="sR2">–</div><div class="sub" id="sR2s"></div></div>
-    <div class="panel stat"><div class="k">RMSE</div><div class="v" id="sRM">–</div><div class="sub" id="sRMs"></div></div>
-    <div class="panel stat"><div class="k">Efficiency c₁ ÷ ideal</div><div class="v" id="sEf">–</div><div class="sub" id="sEfs"></div></div>
+    <div class="legend" id="legend1" style="margin-top:14px"></div>
+    <div class="chart-wrap"><canvas id="c1" aria-label="Force versus pressure"></canvas></div>
+    <div class="eq" id="eq" style="margin-top:10px">–</div>
+    <div class="buttons" style="margin-top:10px"><button id="clearBtn" type="button">Clear data</button><button id="exBtn" type="button">Show example</button><span class="status" id="status"></span></div>
   </section>
 
   <section class="panel">
-    <h2>Fitted formula</h2>
-    <div class="eq" id="eq">–</div>
-    <p class="hint" id="eqNote" style="margin:8px 0 0"></p>
+    <h2>2. Did your runs agree?</h2>
+    <div class="table-scroll"><table><thead id="th"></thead><tbody id="tb"></tbody></table></div>
+    <p class="note" id="trialNote">Slope is how much force each psi adds in that run. Repeatability: the runs' slopes should be within 10% of each other. Hysteresis: how much harder the muscle pulls while the air is going out than coming in.</p>
   </section>
 
-  <section class="panel" id="predict">
-    <h2>3. Predicted muscle force</h2>
-    <p class="hint">The force one muscle makes at a pressure, from the formula above.</p>
+  <section class="panel" id="export">
+    <h2>3. Save for the jaw calculator</h2>
+    <div class="buttons"><input type="text" id="mname" maxlength="30" placeholder="Muscle name, e.g. Muscle 1" style="max-width:240px"><button type="button" class="primary" id="saveModel">Save model</button><span class="status" id="modelStatus"></span></div>
+  </section>
+
+  <details class="panel more" id="moreBox">
+    <summary><b>More: raw data, settings, and the math</b></summary>
+
+    <h3>Test data</h3>
+    <p class="hint">Recording with Connect Arduino fills this in. If you used the Serial Monitor instead, paste everything here as is. Only the <b>STEP</b> lines are used. You can also type rows as <code>psi, newtons</code> or <code>trial, psi, newtons</code>.</p>
+    <textarea id="raw" spellcheck="false" aria-label="Serial Monitor output"></textarea>
+    <details style="margin-top:8px"><summary>Every point as a table</summary>
+      <div class="table-scroll" style="margin-top:8px"><table><thead><tr><th>Trial</th><th>Pressure (psi)</th><th>Direction</th><th>Force (N)</th><th>Predicted (N)</th><th>Error (N)</th></tr></thead><tbody id="allRows"></tbody></table></div>
+    </details>
+
+    <h3>Settings</h3>
+    <div class="moregrid">
+      <div>
+        <div class="row"><label for="D0">Contracted diameter D (mm)</label><input type="number" id="D0" value="38.1" step="0.1"></div>
+        <div class="row"><label for="thetaIn">Braid angle θ (deg)</label><input type="number" id="thetaIn" step="0.1" placeholder="given in lab"></div>
+        <p class="hint">Only used for the ideal line and efficiency. Contracted diameter: 1.5 in = 38.1 mm. The braid angle is given in lab.</p>
+      </div>
+      <div>
+        <label class="check"><input type="checkbox" id="offset" checked><span>Allow a threshold pressure<small>Adds c₀ so force can start above zero pressure.</small></span></label>
+        <label class="check"><input type="checkbox" id="fitLine"><span>Show line of best fit</span></label>
+        <label class="check"><input type="checkbox" id="ideal" checked><span>Show the ideal line</span></label>
+        <div class="row"><label for="unit">Pressure axis</label><select id="unit"><option value="psi" selected>psi</option><option value="kpa">kPa</option></select></div>
+      </div>
+    </div>
+
+    <h3>Extra numbers</h3>
+    <div class="stats two">
+      <div class="panel stat"><div class="k">RMSE (typical miss)</div><div class="v" id="sRM">–</div><div class="sub" id="sRMs"></div></div>
+      <div class="panel stat"><div class="k">Efficiency c₁ ÷ ideal</div><div class="v" id="sEf">–</div><div class="sub" id="sEfs"></div></div>
+    </div>
+    <p class="hint" id="eqNote" style="margin:8px 0 0"></p>
+
+    <h3>Measured vs. predicted</h3>
+    <div class="legend"><span><svg width="20" height="12"><rect width="20" height="12" fill="var(--air-soft)"/></svg>±15% band</span><span><svg width="20" height="12"><line x1="0" y1="6" x2="20" y2="6" stroke="var(--muted)" stroke-width="1.5" stroke-dasharray="4 3"/></svg>perfect fit</span></div>
+    <div class="chart-wrap"><canvas id="c2" aria-label="Measured versus predicted force"></canvas></div>
+
+    <h3>Predict a force</h3>
     <div class="pgrid">
       <div class="pin">
         <div class="row"><label for="pPsi">Pressure (psi)</label><input type="number" id="pPsi" value="5" step="0.5" min="0"></div>
@@ -233,31 +243,19 @@ button.primary:hover { filter: brightness(1.1); color: var(--panel); }
         <p class="warnline" id="pWarn" hidden></p>
       </div>
       <div class="pin">
-        <h3>Pressure needed for a force</h3>
         <div class="row"><label for="tF">Target force (N)</label><input type="number" id="tF" value="20" step="1" min="0"></div>
         <div class="bigout"><span class="k">Pressure needed</span><span class="v" id="tP">–</span></div>
         <div class="eq small" id="tMath">–</div>
       </div>
     </div>
-  </section>
 
-  <section class="panel" id="export">
-    <h2>4. Use this model in the jaw calculator</h2>
-    <p class="hint">Saves c₁ and c₀ so the <a href="jaw-calculator.html" target="_blank" rel="noopener">jaw force calculator</a> can predict muscle force from pressure. On another computer, copy the model code and paste it there.</p>
-    <div class="buttons"><button type="button" class="primary" id="saveModel">Save model for the jaw calculator</button><button type="button" id="copyModel">Copy model code</button><span class="status" id="modelStatus"></span></div>
-    <textarea id="modelCode" readonly rows="2" aria-label="Model code" style="height:auto;margin-top:10px"></textarea>
-  </section>
+    <h3>Model code (to use on another computer)</h3>
+    <div class="buttons"><button type="button" id="copyModel">Copy model code</button></div>
+    <textarea id="modelCode" readonly rows="2" aria-label="Model code" style="height:auto;margin-top:8px"></textarea>
 
-  <section class="panel">
-    <h2>Each trial</h2>
-    <div class="table-scroll"><table><thead id="th"></thead><tbody id="tb"></tbody></table></div>
-    <p class="note" id="trialNote">Slope is a straight line through that trial's points, so it shows how much force each psi adds. Repeatability compares the slopes of your trials (target ≤ 10%). Hysteresis compares force on the way down with force on the way up at the same pressure.</p>
-  </section>
-
-  <section class="panel">
-    <h2>How the numbers were calculated</h2>
+    <h3>How the numbers were calculated</h3>
     <div class="calc" id="calc"></div>
-  </section>
+  </details>
 
 
 </div>
@@ -371,11 +369,11 @@ button.primary:hover { filter: brightness(1.1); color: var(--panel); }
 
     // the fit runs in kPa; shown per psi since that's what the gauge reads
     $("sC1").innerHTML = f(c1 * KPA, 3) + "<small>N/psi</small>";
-    $("sC1s").textContent = "force added per psi (" + f(c1, 4) + " N/kPa)";
+    $("sC1s").textContent = "each extra psi adds this much pull";
     $("sC2").innerHTML = f(maxF, 1) + "<small>N</small>";
     $("sC2s").textContent = "highest reading, up to " + f(maxPsi, 1) + " psi";
     $("sR2").textContent = f(R2, 3);
-    $("sR2s").innerHTML = "gate ≥ 0.90: <span class='gate " + (R2 >= 0.9 ? "ok'>✓ passes" : "no'>✗ below") + "</span>";
+    $("sR2s").innerHTML = "1 = perfectly straight · need ≥ 0.90: <span class='gate " + (R2 >= 0.9 ? "ok'>✓ passes" : "no'>✗ below") + "</span>";
     $("sRM").innerHTML = f(rmse, 2) + "<small>N</small>";
     $("sRMs").textContent = pts.length + " readings";
     $("sEf").innerHTML = isFinite(eff) ? f(eff * 100, 0) + "<small>%</small>" : "–";
@@ -719,6 +717,7 @@ button.primary:hover { filter: brightness(1.1); color: var(--panel); }
   $("raw").addEventListener("input", () => { if (isExample) { isExample = false; $("exampleTag").hidden = true; } later(); });
   ["D0", "thetaIn"].forEach(id => $(id).addEventListener("input", later));
   ["offset", "ideal", "fitLine", "unit"].forEach(id => $(id).addEventListener("change", update));
+  $("moreBox").addEventListener("toggle", drawAll);
   $("clearBtn").addEventListener("click", () => {
     const b = $("clearBtn");
     if (!b.dataset.armed) { b.dataset.armed = "1"; b.textContent = "Click again to clear"; setTimeout(() => { delete b.dataset.armed; b.textContent = "Clear"; }, 3000); return; }
