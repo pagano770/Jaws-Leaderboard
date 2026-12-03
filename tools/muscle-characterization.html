@@ -158,8 +158,7 @@ button.primary:hover { filter: brightness(1.1); color: var(--panel); }
       </div>
       <div class="step">
         <b>Record a run</b>
-        <p>Set the turnbuckle, then type the contraction: how many mm shorter than L₀ the muscle is being held. Read it on the ruler behind the muscle. Click Start, slowly raise the pressure, slowly lower it, click Stop.</p>
-        <div class="pair"><input type="number" id="runMm" value="0" min="0" step="0.5" aria-label="Contraction in mm"><span style="align-self:center">mm contraction</span></div>
+        <p>Turnbuckle just snug. Click Start, slowly raise the pressure, slowly lower it, then click Stop. Do 3 runs.</p>
         <div class="buttons"><button type="button" id="recBtn" disabled>Start recording</button><button type="button" id="undoBtn" disabled>Delete last run</button></div>
       </div>
     </div>
@@ -182,14 +181,14 @@ button.primary:hover { filter: brightness(1.1); color: var(--panel); }
       <div class="group"><b>Muscle</b>
         <div class="row"><label for="mname">Name</label><input type="text" id="mname" maxlength="30" placeholder="e.g. Muscle 1"></div>
         <div class="row"><label for="L0">Relaxed length L₀ (mm)</label><input type="number" id="L0" value="200" step="1"></div>
-        <div class="row"><label for="D0">Relaxed diameter D₀ (mm)</label><input type="number" id="D0" value="12" step="0.1"></div>
-        <div class="row"><label for="turns">Braid turns n over L₀</label><input type="number" id="turns" value="2.5" step="0.1"></div>
-        <div class="row"><span>Braid angle θ₀</span><span id="theta" style="font-family:var(--font-mono)">–</span></div>
-        <p class="hint" style="margin:4px 0 0">Measure these on the muscle before the test, deflated. Braid turns: follow one fiber from end to end and count how many times it goes around.</p>
+        <div class="row"><label for="D0">Contracted diameter D (mm)</label><input type="number" id="D0" value="38.1" step="0.1"></div>
+        <div class="row"><label for="thetaIn">Braid angle θ (deg)</label><input type="number" id="thetaIn" step="0.1" placeholder="given in lab"></div>
+        <p class="hint" style="margin:4px 0 0">Use the contracted (inflated) diameter: 1.5 in = 38.1 mm. The braid angle is given to you in lab, so you don't measure it. These are only used for the ideal line.</p>
       </div>
       <div class="group"><b>Fit</b>
         <label class="check"><input type="checkbox" id="offset" checked><span>Allow a threshold pressure<small>Adds c₀ so force can start above zero pressure. Real bladders need some pressure before they pull.</small></span></label>
-        <label class="check"><input type="checkbox" id="ideal" checked><span>Show the ideal line at ε = 0<small>πD₀²/4 · (3cos²θ₀ − 1) · P, the upper limit.</small></span></label>
+        <label class="check"><input type="checkbox" id="fitLine"><span>Show line of best fit<small>The fitted model as a line through the dots.</small></span></label>
+        <label class="check"><input type="checkbox" id="ideal" checked><span>Show the ideal line<small>πD²/4 · (3cos²θ − 1) · P, the upper limit.</small></span></label>
         <div class="row"><label for="unit">Pressure axis</label><select id="unit"><option value="psi" selected>psi</option><option value="kpa">kPa</option></select></div>
       </div>
       <div class="buttons"><button id="clearBtn" type="button">Clear</button><button id="exBtn" type="button">Show example</button></div>
@@ -345,10 +344,9 @@ button.primary:hover { filter: brightness(1.1); color: var(--panel); }
   // ---------- update ----------
   function update() {
     const pts = parse($("raw").value);
-    const L0 = +$("L0").value || 1, D0 = +$("D0").value || 0, turns = +$("turns").value || 0;
-    const th = Math.atan(Math.PI * D0 * turns / L0);
-    $("theta").textContent = turns > 0 ? f(th * 180 / Math.PI, 1) + "°" : "–";
-    const c1Ideal = Math.PI * D0 * D0 / 4 * (3 * Math.cos(th) ** 2 - 1) * 1e-3; // N per kPa
+    const L0 = +$("L0").value || 1, D0 = +$("D0").value || 0, thDeg = parseFloat($("thetaIn").value);
+    const th = thDeg * Math.PI / 180;
+    const c1Ideal = isFinite(th) ? Math.PI * D0 * D0 / 4 * (3 * Math.cos(th) ** 2 - 1) * 1e-3 : NaN; // N per kPa
     const useOff = $("offset").checked, psiAxis = $("unit").value === "psi";
     const st = $("status");
 
@@ -389,7 +387,7 @@ button.primary:hover { filter: brightness(1.1); color: var(--panel); }
     $("sRM").innerHTML = f(rmse, 2) + "<small>N</small>";
     $("sRMs").textContent = pts.length + " readings";
     $("sEf").innerHTML = isFinite(eff) ? f(eff * 100, 0) + "<small>%</small>" : "–";
-    $("sEfs").textContent = isFinite(eff) ? "ideal c₁ = " + f(c1Ideal * KPA, 3) + " N/psi" : "enter D₀ and braid turns";
+    $("sEfs").textContent = isFinite(eff) ? "ideal c₁ = " + f(c1Ideal * KPA, 3) + " N/psi" : "enter D and the braid angle";
 
     const offTxt = useOff ? (c0 >= 0 ? " + " : " − ") + f(Math.abs(c0), 2) : "";
     $("eq").textContent = "F [N] = P [psi] · (" + f(c1 * KPA, 3) + " − " + f(c2 * KPA, 3) + " · ε)" + offTxt + "    or, in kPa:  F = P · (" + f(c1, 4) + " − " + f(c2, 4) + " · ε)" + offTxt;
@@ -436,8 +434,8 @@ button.primary:hover { filter: brightness(1.1); color: var(--panel); }
       "<li><span>R² = 1 − Σ(F − F̂)² ÷ Σ(F − F̄)²</span><code>1 − " + f(ssr, 1) + " ÷ " + f(sst, 1) + " = " + f(R2, 3) + "</code></li>" +
       "<li><span>RMSE = √( Σ(F − F̂)² ÷ n )</span><code>√( " + f(ssr, 1) + " ÷ " + n + " ) = " + f(rmse, 2) + " N</code></li></ol></div>" +
       "<div class='card'><h3>Ideal muscle and efficiency</h3><ol>" +
-      "<li><span>Braid angle: tan θ₀ = π D₀ n ÷ L₀</span><code>π × " + f(D0, 1) + " × " + f(turns, 2) + " ÷ " + f(L0, 0) + " = " + f(Math.tan(th), 3) + " → θ₀ = " + f(th * 180 / Math.PI, 1) + "°</code></li>" +
-      "<li><span>Ideal c₁ = πD₀²/4 · (3cos²θ₀ − 1), mm²·kPa → N (× 0.001)</span><code>" + f(Math.PI * D0 * D0 / 4, 1) + " × " + f(3 * Math.cos(th) ** 2 - 1, 3) + " × 0.001 = " + f(c1Ideal, 4) + " N/kPa</code></li>" +
+      "<li><span>Braid angle θ (given in lab), contracted diameter D</span><code>θ = " + (isFinite(thDeg) ? f(thDeg, 1) + "°" : "–") + ", D = " + f(D0, 1) + " mm</code></li>" +
+      "<li><span>Ideal c₁ = πD²/4 · (3cos²θ − 1), mm²·kPa → N (× 0.001)</span><code>" + f(Math.PI * D0 * D0 / 4, 1) + " × " + f(3 * Math.cos(th) ** 2 - 1, 3) + " × 0.001 = " + f(c1Ideal, 4) + " N/kPa</code></li>" +
       "<li><span>Efficiency = fitted c₁ ÷ ideal c₁</span><code>" + f(c1, 4) + " ÷ " + f(c1Ideal, 4) + " = " + (isFinite(eff) ? f(eff * 100, 0) + "%" : "–") + "</code></li>" +
       "<li><span>Pressure conversion</span><code>kPa = psi × 6.895</code></li>" +
       "<li><span>Per psi: multiply by 6.895</span><code>c₁ = " + f(c1 * KPA, 3) + " N/psi, c₂ = " + f(c2 * KPA, 3) + " N/psi, ideal c₁ = " + f(c1Ideal * KPA, 3) + " N/psi</code></li></ol></div>";
@@ -449,7 +447,7 @@ button.primary:hover { filter: brightness(1.1); color: var(--panel); }
     // legend
     $("legend1").innerHTML = levelInfo.map(L => "<span>" + shapeSvg(SHAPES[L.i % 5], colorFor(L.i), true) + f(L.cmm, 1) + " mm (ε " + f(L.cmm / L0 * 100, 0) + "%)</span>").join("") +
       "<span>" + shapeSvg("circle", cssv("--muted"), false) + "falling pressure</span>" +
-      ($("ideal").checked && c1Ideal > 0 ? "<span><svg width='20' height='12'><line x1='0' y1='6' x2='20' y2='6' stroke='" + cssv("--muted") + "' stroke-width='1.5' stroke-dasharray='4 3'/></svg>ideal, ε = 0</span>" : "");
+      ($("ideal").checked && c1Ideal > 0 ? "<span><svg width='20' height='12'><line x1='0' y1='6' x2='20' y2='6' stroke='" + cssv("--muted") + "' stroke-width='1.5' stroke-dasharray='4 3'/></svg>ideal</span>" : "");
 
     const xs = p => psiAxis ? p.psi : p.P;
     const Pmax = Math.max(...pts.map(p => p.P));
@@ -457,7 +455,7 @@ button.primary:hover { filter: brightness(1.1); color: var(--panel); }
       xLabel: psiAxis ? "Pressure (psi)" : "Pressure (kPa)", yLabel: "Force (N)",
       points: pts.map(p => ({ x: xs(p), y: p.F, ci: levels.indexOf(p.cmm), hollow: p.dir === "down",
         tip: "<b>" + f(p.cmm, 1) + " mm</b> · trial " + p.trial + " · " + (p.dir === "up" ? "rising" : "falling") + "<br>" + f(p.P, 0) + " kPa (" + f(p.psi, 1) + " psi) → " + f(p.F, 2) + " N<br>model " + f(pred(p), 2) + " N" })),
-      lines: levelInfo.map(L => {
+      lines: (!$("fitLine").checked ? [] : levelInfo).map(L => {
         const e = L.cmm / L0, P1 = Math.max(useOff && c0 < 0 ? -c0 / Math.max(c1 - c2 * e, 1e-6) : 0, 0);
         return { pts: [[P1, P1 * (c1 - c2 * e) + c0], [Pmax, Pmax * (c1 - c2 * e) + c0]].map(q => [psiAxis ? q[0] / KPA : q[0], q[1]]), ci: L.i, label: f(e * 100, 0) + "%" };
       }).concat($("ideal").checked && c1Ideal > 0 ? [{ pts: [[0, 0], [Pmax, Pmax * c1Ideal]].map(q => [psiAxis ? q[0] / KPA : q[0], q[1]]), dash: true, label: "ideal" }] : [])
@@ -513,7 +511,7 @@ button.primary:hover { filter: brightness(1.1); color: var(--panel); }
   }
   function updateModelCode() { const m = modelObj(); $("modelCode").value = m ? "JAWSMODEL:" + JSON.stringify(m) : ""; }
   function persist() {
-    try { localStorage.setItem(SAVE, JSON.stringify({ raw: isExample ? null : $("raw").value, L0: $("L0").value, D0: $("D0").value, turns: $("turns").value, name: $("mname").value, offset: $("offset").checked })); } catch (e) {}
+    try { localStorage.setItem(SAVE, JSON.stringify({ raw: isExample ? null : $("raw").value, L0: $("L0").value, D0: $("D0").value, theta: $("thetaIn").value, name: $("mname").value, offset: $("offset").checked })); } catch (e) {}
   }
   const say = (msg, err) => { $("modelStatus").className = "status" + (err ? " err" : ""); $("modelStatus").textContent = msg; };
   $("saveModel").addEventListener("click", () => {
@@ -633,8 +631,7 @@ button.primary:hover { filter: brightness(1.1); color: var(--panel); }
     $("recBtn").textContent = ser.rec ? "Stop recording" : "Start recording";
     $("recBtn").classList.toggle("rec", ser.rec);
     $("undoBtn").disabled = ser.rec || ser.runStart === null;
-    $("runMm").disabled = ser.rec;
-    if (!on) { $("livePsi").innerHTML = "–<small>psi</small>"; $("liveN").innerHTML = "–<small>N</small>"; }
+        if (!on) { $("livePsi").innerHTML = "–<small>psi</small>"; $("liveN").innerHTML = "–<small>N</small>"; }
   }
   async function serSend(cmd) { if (ser.writer) { try { await ser.writer.write(cmd + "\n"); } catch (e) { runMsg("Couldn't talk to the Arduino. Reconnect it.", true); } } }
   function showLive(psi, n) {
@@ -657,7 +654,7 @@ button.primary:hover { filter: brightness(1.1); color: var(--panel); }
       const f = line.split(",").map(Number);
       if (ser.calStage === 2) { finishCal(f[4]); return; }
       showLive(f[3], f[4]);
-      if (ser.rec) { addStepLine(line); ser.runPts++; runMsg("Recording " + $("runMm").value + " mm: " + ser.runPts + " points. Slowly raise the pressure, then lower it."); }
+      if (ser.rec) { addStepLine(line); ser.runPts++; runMsg("Recording: " + ser.runPts + " points. Slowly raise the pressure, then lower it."); }
       return;
     }
     if (/^# zeroed/.test(line)) {
@@ -669,7 +666,7 @@ button.primary:hover { filter: brightness(1.1); color: var(--panel); }
     if ((m = line.match(/^# STOPPED(?: \((.*)\))?:/))) {
       const wasRec = ser.rec; ser.rec = false; serSetUI(); serSend("l1");
       if (m[1]) runMsg("Stopped: " + m[1] + ". " + ser.runPts + " points kept.", true);
-      else if (wasRec) runMsg("Run saved: " + ser.runPts + " points at " + $("runMm").value + " mm. Change the turnbuckle and contraction, then record the next run.");
+      else if (wasRec) runMsg("Run saved: " + ser.runPts + " points. Let the air out, then record the next run.");
       return;
     }
     if (/^# ERROR/.test(line)) { runMsg(line.replace(/^# /, ""), true); return; }
@@ -735,10 +732,9 @@ button.primary:hover { filter: brightness(1.1); color: var(--panel); }
   $("calDone").addEventListener("click", () => { ser.calStage = 2; serSetUI(); runMsg("Reading the mass… hold still for 3 seconds."); serSend("l0"); serSend("h"); });
   $("recBtn").addEventListener("click", () => {
     if (ser.rec) { serSend("s"); return; }
-    const mm = parseFloat($("runMm").value);
-    if (!(mm >= 0)) { runMsg("Type the contraction in mm first (0 = full length).", true); return; }
+    const mm = 0;
     ser.runStart = isExample ? 0 : $("raw").value.length; ser.runPts = 0; ser.rec = true; serSetUI();
-    runMsg("Recording " + mm + " mm… slowly raise the pressure.");
+    runMsg("Recording… slowly raise the pressure.");
     serSend("c" + mm); serSend("s");
   });
   $("undoBtn").addEventListener("click", () => {
@@ -751,8 +747,8 @@ button.primary:hover { filter: brightness(1.1); color: var(--panel); }
   // ---------- wiring ----------
   let timer; const later = () => { clearTimeout(timer); timer = setTimeout(update, 120); };
   $("raw").addEventListener("input", () => { if (isExample) { isExample = false; $("exampleTag").hidden = true; } later(); });
-  ["L0", "D0", "turns"].forEach(id => $(id).addEventListener("input", later));
-  ["offset", "ideal", "unit"].forEach(id => $(id).addEventListener("change", update));
+  ["L0", "D0", "thetaIn"].forEach(id => $(id).addEventListener("input", later));
+  ["offset", "ideal", "fitLine", "unit"].forEach(id => $(id).addEventListener("change", update));
   $("clearBtn").addEventListener("click", () => {
     const b = $("clearBtn");
     if (!b.dataset.armed) { b.dataset.armed = "1"; b.textContent = "Click again to clear"; setTimeout(() => { delete b.dataset.armed; b.textContent = "Clear"; }, 3000); return; }
@@ -766,7 +762,7 @@ button.primary:hover { filter: brightness(1.1); color: var(--panel); }
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(drawAll);
   let saved = null;
   try { saved = JSON.parse(localStorage.getItem(SAVE)); } catch (e) {}
-  if (saved) { ["L0", "D0", "turns"].forEach(k => { if (saved[k]) $(k).value = saved[k]; }); $("mname").value = saved.name || ""; $("offset").checked = saved.offset !== false; }
+  if (saved) { if (saved.theta) $("thetaIn").value = saved.theta; ["L0", "D0"].forEach(k => { if (saved[k]) $(k).value = saved[k]; }); $("mname").value = saved.name || ""; $("offset").checked = saved.offset !== false; }
   if (saved && saved.raw) { $("raw").value = saved.raw; isExample = false; $("exampleTag").hidden = true; }
   else { $("raw").value = example(); isExample = true; }
   update();

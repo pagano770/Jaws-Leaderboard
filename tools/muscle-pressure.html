@@ -182,8 +182,12 @@ code, kbd, pre, textarea, input, select, button { font-family: var(--font-body);
         <span>Show as % of peak<small>Every test starts at 100%, so tests filled to different pressures are easy to compare.</small></span>
       </label>
       <label class="check" for="fitOn">
-        <input type="checkbox" id="fitOn" checked>
+        <input type="checkbox" id="fitOn">
         <span>Show line of best fit<small>A straight line through every reading after the peak. Its slope is the leak rate.</small></span>
+      </label>
+      <label class="check" for="tauOn">
+        <input type="checkbox" id="tauOn" checked>
+        <span>Show decay curve (τ)<small>P = P₀·e^(−t/τ) fit through every reading after the peak. τ is the time to lose about 63% of the pressure; bigger τ = slower leak.</small></span>
       </label>
       <label class="check" for="zero">
         <input type="checkbox" id="zero" checked>
@@ -206,7 +210,7 @@ code, kbd, pre, textarea, input, select, button { font-family: var(--font-body);
 <script>
 (function () {
   const $ = id => document.getElementById(id);
-  const fitOn = $("fitOn");
+  const fitOn = $("fitOn"), tauOn = $("tauOn");
   const raw = $("raw"), zero = $("zero"), alignMode = $("alignMode"), pct = $("pct"), interval = $("interval");
   const statusEl = $("status"), exampleTag = $("exampleTag"), canvas = $("chart");
   const LEAD = 1.0;          // seconds of rest kept before the push when lining up at the push
@@ -311,6 +315,15 @@ code, kbd, pre, textarea, input, select, button { font-family: var(--font-body);
     const r2 = syy > 0 ? (sxy * sxy) / (sxx * syy) : 1;
     return { m, b, r2, n, x0: pts[0][0], x1: pts[n - 1][0] };
   }
+  // exponential decay P = P0·e^(−t/τ): straight line through ln P vs time
+  function expfit(pts) {
+    const ok = pts.filter(p => p[1] > 0.05);
+    if (ok.length < 3) return null;
+    const t0 = ok[0][0], l = linfit(ok.map(p => [p[0] - t0, Math.log(p[1])]));
+    if (!l) return null;
+    return { tau: l.m < 0 ? -1 / l.m : Infinity, P0: Math.exp(l.b), t0, x1: ok[ok.length - 1][0], m: l.m, r2: l.r2, n: ok.length };
+  }
+  const fmtTau = v => isFinite(v) ? fmt(v, 1) : "no leak";
   function mean(a) { return a.reduce((x, y) => x + y, 0) / a.length; }
   function sd(a) {
     if (a.length < 2) return 0;
@@ -353,7 +366,7 @@ code, kbd, pre, textarea, input, select, button { font-family: var(--font-body);
     // (always calculated from each test's own peak, whatever the graph is lined up by)
     const fromPeak = tests.map(t => lineUp(t, "peak").filter(p => p[0] >= -1e-9));
     const window = Math.min(...fromPeak.map(t => t[t.length - 1][0]));
-    const lost = [], rate = [], startArr = [], endArr = [], fits = [], fitRate = [], fitR2 = [];
+    const lost = [], rate = [], startArr = [], endArr = [], fits = [], fitRate = [], fitR2 = [], exps = [], taus = [];
     const endW = Math.min(1, window / 4);
     fromPeak.forEach(t => {
       const startP = smoothAt(t, 0, 0.5);
@@ -366,6 +379,8 @@ code, kbd, pre, textarea, input, select, button { font-family: var(--font-body);
       fits.push(f);
       fitRate.push(f ? -f.m : 0);
       fitR2.push(f ? f.r2 : 0);
+      const e = expfit(t.filter(p => p[0] <= window + 1e-9));
+      exps.push(e); taus.push(e ? e.tau : NaN);
     });
 
     // values to draw: PSI or % of each test's peak
@@ -386,6 +401,7 @@ code, kbd, pre, textarea, input, select, button { font-family: var(--font-body);
       band = { lo, hi };
     }
     view = { main, faint: n > 1 ? shown : [], band, n, mode, peak: mode === "peak" ? main.reduce((a, p) => Math.abs(p[0]) < Math.abs(a[0]) ? p : a) : peakOf(main) };
+    view.exp = expfit(main.filter(p => p[0] >= view.peak[0] - 1e-9 && p[0] <= view.peak[0] + window + 1e-9));
     view.fit = linfit(main.filter(p => p[0] >= view.peak[0] - 1e-9 && p[0] <= view.peak[0] + window + 1e-9));
 
     // stat tiles
@@ -393,15 +409,16 @@ code, kbd, pre, textarea, input, select, button { font-family: var(--font-body);
     setStat("B", "Pressure lost in " + fmt(window, 0) + " s", pm(lost, 2, "PSI", n));
     setStat("C", "Leak rate (best fit)", pm(fitRate, 3, "PSI/s", n) + "<small> · R² " + fmt(mean(fitR2), 3) + "</small>");
     const pctLost = lost.map((d, i) => pv[i] > 0.05 ? d / pv[i] * 100 : 0);
-    setStat("D", "Pressure lost", pm(pctLost, 1, "% of peak", n));
+    const tauOk = taus.filter(isFinite);
+    setStat("D", "Decay time constant τ", tauOk.length === n ? pm(taus, 1, "s", n) : (tauOk.length ? pm(tauOk, 1, "s", tauOk.length) : "no leak"));
 
     // table
-    $("testsHead").innerHTML = "<tr><th>Test</th><th>Peak (PSI)</th><th>Lost in " + fmt(window, 0) + " s (PSI)</th><th>Leak rate, best fit (PSI/s)</th><th>R²</th><th>Leak rate, two points (PSI/s)</th></tr>";
+    $("testsHead").innerHTML = "<tr><th>Test</th><th>Peak (PSI)</th><th>Lost in " + fmt(window, 0) + " s (PSI)</th><th>Leak rate, best fit (PSI/s)</th><th>R²</th><th>Leak rate, two points (PSI/s)</th><th>τ (s)</th></tr>";
     const rows = lined.map((t, i) =>
       "<tr><td>Test " + (i + 1) + "</td><td class=\"num\">" + fmt(pv[i], 2) + "</td>" +
-      "<td class=\"num\">" + fmt(lost[i], 2) + "</td><td class=\"num\">" + fmt(fitRate[i], 3) + "</td><td class=\"num\">" + fmt(fitR2[i], 3) + "</td><td class=\"num\">" + fmt(rate[i], 3) + "</td></tr>").join("");
+      "<td class=\"num\">" + fmt(lost[i], 2) + "</td><td class=\"num\">" + fmt(fitRate[i], 3) + "</td><td class=\"num\">" + fmt(fitR2[i], 3) + "</td><td class=\"num\">" + fmt(rate[i], 3) + "</td><td class=\"num\">" + fmtTau(taus[i]) + "</td></tr>").join("");
     const avgRow = n > 1 ? "<tr class=\"avg\"><td>Average ± SD</td><td class=\"num\">" + fmt(mean(pv), 2) + " ± " + fmt(sd(pv), 2) + "</td>" +
-      "<td class=\"num\">" + fmt(mean(lost), 2) + " ± " + fmt(sd(lost), 2) + "</td><td class=\"num\">" + fmt(mean(fitRate), 3) + " ± " + fmt(sd(fitRate), 3) + "</td><td class=\"num\">" + fmt(mean(fitR2), 3) + "</td><td class=\"num\">" + fmt(mean(rate), 3) + " ± " + fmt(sd(rate), 3) + "</td></tr>" : "";
+      "<td class=\"num\">" + fmt(mean(lost), 2) + " ± " + fmt(sd(lost), 2) + "</td><td class=\"num\">" + fmt(mean(fitRate), 3) + " ± " + fmt(sd(fitRate), 3) + "</td><td class=\"num\">" + fmt(mean(fitR2), 3) + "</td><td class=\"num\">" + fmt(mean(rate), 3) + " ± " + fmt(sd(rate), 3) + "</td><td class=\"num\">" + (tauOk.length === n ? fmt(mean(taus), 1) + " ± " + fmt(sd(taus), 1) : "–") + "</td></tr>" : "";
     $("testsBody").innerHTML = rows + avgRow;
     $("leakNote").hidden = false;
     $("testsPanel").hidden = false;
@@ -417,6 +434,8 @@ code, kbd, pre, textarea, input, select, button { font-family: var(--font-body);
         "<li><span>Two-point leak rate = lost ÷ time in seconds</span><code>" + fmt(lost[i], 2) + " ÷ " + fmt(window, 1) + " = " + fmt(rate[i], 3) + " PSI/s</code></li>" +
         (fits[i] ? "<li><span>Line of best fit through all " + fits[i].n + " readings from the peak to " + fmt(window, 1) + " s (least squares)</span><code>P = " + fmt(fits[i].m, 4) + " × t + " + fmt(fits[i].b, 3) + " &nbsp; R² = " + fmt(fits[i].r2, 3) + "</code></li>" +
         "<li><span>Leak rate from the fit = −slope</span><code>−(" + fmt(fits[i].m, 4) + ") = " + fmt(fitRate[i], 3) + " PSI/s</code></li>" : "") +
+        (exps[i] ? "<li><span>Decay fit: straight line through ln P vs. time (P = P₀·e^(−t/τ) becomes ln P = ln P₀ − t/τ)</span><code>slope = " + fmt(exps[i].m, 4) + " per s, R² = " + fmt(exps[i].r2, 3) + "</code></li>" +
+        "<li><span>Time constant τ = −1 ÷ slope</span><code>" + (isFinite(exps[i].tau) ? "−1 ÷ (" + fmt(exps[i].m, 4) + ") = " + fmt(exps[i].tau, 1) + " s" : "slope ≥ 0, so no leak") + "</code></li>" : "") +
         "<li><span>Lost as % of peak = lost ÷ peak × 100</span><code>" + fmt(lost[i], 2) + " ÷ " + fmt(pv[i], 2) + " × 100 = " + fmt(pctL, 1) + "%</code></li>" +
         "</ol></div>";
     }).join("");
@@ -537,6 +556,19 @@ code, kbd, pre, textarea, input, select, button { font-family: var(--font-body);
     path(view.main);
     ctx.strokeStyle = air; ctx.lineWidth = view.n > 1 ? 2.75 : 2.25; ctx.lineJoin = "round"; ctx.stroke();
 
+    // exponential decay curve over the leak window
+    if (tauOn.checked && view.exp && isFinite(view.exp.tau)) {
+      const e = view.exp;
+      ctx.save(); ctx.strokeStyle = ink; ctx.lineWidth = 2; ctx.setLineDash([2, 4]); ctx.beginPath();
+      for (let k = 0; k <= 60; k++) { const t = e.t0 + (e.x1 - e.t0) * k / 60, y = e.P0 * Math.exp(-(t - e.t0) / e.tau); k ? ctx.lineTo(X(t), Y(y)) : ctx.moveTo(X(t), Y(y)); }
+      ctx.stroke(); ctx.restore();
+      const txt = "Decay: τ = " + fmt(e.tau, 1) + " s";
+      ctx.font = "600 12px Helvetica, Arial, sans-serif"; ctx.fillStyle = ink; ctx.textAlign = "left"; ctx.textBaseline = "middle";
+      const tw3 = ctx.measureText(txt).width, ty3 = T + ph - 44, tx3 = L + pw - tw3 - 10;
+      ctx.save(); ctx.strokeStyle = ink; ctx.lineWidth = 2; ctx.setLineDash([2, 4]); ctx.beginPath(); ctx.moveTo(tx3 - 34, ty3); ctx.lineTo(tx3 - 8, ty3); ctx.stroke(); ctx.restore();
+      ctx.fillText(txt, tx3, ty3);
+    }
+
     // line of best fit over the leak window
     if (fitOn.checked && view.fit) {
       const f = view.fit;
@@ -586,7 +618,7 @@ code, kbd, pre, textarea, input, select, button { font-family: var(--font-body);
     if (isExample) { isExample = false; exampleTag.hidden = true; }
     scheduled();
   });
-  [zero, alignMode, pct, fitOn].forEach(el => el.addEventListener("change", update));
+  [zero, alignMode, pct, fitOn, tauOn].forEach(el => el.addEventListener("change", update));
   interval.addEventListener("input", scheduled);
   $("clearBtn").addEventListener("click", () => {
     raw.value = ""; isExample = false; exampleTag.hidden = true; update(); raw.focus();

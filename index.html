@@ -14,8 +14,9 @@ const CONFIG = {
   teams: ["Team 1", "Team 2", "Team 3", "Team 4", "Team 5", "Team 6", "Team 7", "Team 8", "Team 9", "Team 10"],
   // Generic jaw: the muscle angle can move, so it has orientations A-G.
   orientations: ["A", "B", "C", "D", "E", "F", "G"],
-  // Jaws with fixed muscle positions (one setting each).
-  altJaws: ["Human jaw", "Cat jaw"],
+  // Jaws with fixed muscle positions (one setting each). Empty = only the standard jaw.
+  // To bring them back: altJaws: ["Human jaw", "Cat jaw"]
+  altJaws: [],
   defaultClass: "main",        // override per period with ?class=p3
   defaultThresholdN: 2,        // squeezes must pass this force to count
   // Paste your Firebase web config here (SETUP.md, step 2) so every laptop,
@@ -281,7 +282,7 @@ summary { font-weight: 700; cursor: pointer; }
           <p class="hint">Shows on the scoreboard for everyone. Saves when you leave the box. Clear it to go back to the default.</p>
         </div>
         <div class="field">
-          <span class="label">Generic jaw: muscle orientation</span>
+          <span class="label">Muscle orientation</span>
           <div class="cfgs" id="stdCfgs"></div>
         </div>
         <div class="field">
@@ -480,7 +481,7 @@ function renderBite(S) {
 
 function renderMatrix(S) {
   const active = TEAMS.filter(t => S[t.id].n);
-  if (!active.length) return `<div class="empty-state"><strong>No squeezes yet.</strong>Averages for every team, generic jaw orientation, and the human and cat jaws will fill in here.</div>`;
+  if (!active.length) return `<div class="empty-state"><strong>No squeezes yet.</strong>Averages for every team and orientation will fill in here.</div>`;
   const colBest = {}, colAll = {};
   CFGS.forEach(c => {
     colAll[c.id] = [];
@@ -574,6 +575,7 @@ function renderStationControls() {
   const btn = c => `<button type="button" data-cfg="${c.id}" aria-pressed="${c.id === st.cfg}" title="${esc(c.label)}">${esc(c.short)}</button>`;
   $("stdCfgs").innerHTML = CFGS.filter(c => c.kind === "std").map(btn).join("");
   $("altCfgs").innerHTML = CFGS.filter(c => c.kind === "alt").map(btn).join("");
+  $("altCfgs").parentElement.hidden = !CONFIG.altJaws.length;
   $("nameField").classList.toggle("hidden", !st.team);
   if (st.team && document.activeElement !== $("nameInput")) $("nameInput").value = state.names[st.team] || "";
   const cfg = CFGS.find(c => c.id === st.cfg);
