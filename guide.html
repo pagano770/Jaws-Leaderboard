@@ -33,10 +33,10 @@ footer { margin-top: 40px; font-size: 14px; color: #555; }
 <body>
 <main>
   <h1>JAWS Project</h1>
-  <p class="sub">McKibben muscle jaw, Soft Robotics Clinic, Rowan University. Built Fall 2026 for SECII, Spring 2027.</p>
+  <p class="sub">McKibben muscle jaw, Soft Robotics Clinic, Rowan University.</p>
   <hr>
 
-  <p>This page has the links and files for our jaw project. Students use these all semester. Everything runs in a web browser, so there is nothing to install and no sign-in. All pressures are in psi.</p>
+  <p>This page has the links and files for our jaw project. Everything runs in a web browser, so there is nothing to install and no sign-in. All pressures are in psi.</p>
 
   <h2>Pages</h2>
   <table>
@@ -52,8 +52,8 @@ footer { margin-top: 40px; font-size: 14px; color: #555; }
 
   <h2>The two challenges</h2>
   <ul>
-    <li><b>Challenge 1 (Weeks 7–9):</b> each team gets a bite force and an opening angle. Use your muscle model and jaw model to find the pressure you need, with a range, and turn it in before you test. Section 4 of the <a href="tools/jaw-calculator.html">jaw force calculator</a> does the math and shows every step.</li>
-    <li><b>Challenge 2 (Week 10):</b> the jaw has three variables: pressure, opening angle, and orientation (A–G on the generic jaw). Your team is told which one to hold constant. Change the other two to get the most force, and use your model to decide what to try.</li>
+    <li><b>Challenge 1:</b> each team gets a bite force and an opening angle. Use your muscle model and jaw model to find the pressure you need, with a range, and turn it in before you test. Section 4 of the <a href="tools/jaw-calculator.html">jaw force calculator</a> does the math and shows every step.</li>
+    <li><b>Challenge 2:</b> the jaw has three variables: pressure, opening angle, and orientation (A–G on the generic jaw). Your team is told which one to hold constant. Change the other two to get the most force, and use your model to decide what to try.</li>
   </ul>
 
   <h2>Setting up a team station</h2>
@@ -77,7 +77,7 @@ footer { margin-top: 40px; font-size: 14px; color: #555; }
   </table>
   <p class="small">The load cell sketches need the "HX711 Arduino Library" by Bogdan Necula, and the pressure logger needs the "Adafruit MPRLS Library". Both are in the Arduino Library Manager.</p>
 
-  <h2>Week 3: leak test</h2>
+  <h2>Leak test</h2>
   <p>This is done on the muscle by itself, on the muscle test stand. No jaw.</p>
   <ol>
     <li>Unhook the bottom of the muscle so it hangs free and nothing pulls on the load cell.</li>
@@ -88,21 +88,21 @@ footer { margin-top: 40px; font-size: 14px; color: #555; }
     <li>Copy the line that starts with DATA into the <a href="tools/muscle-pressure.html">leak test page</a>. Do 2 or 3 tests and paste each DATA line to average them.</li>
   </ol>
 
-  <h2>Week 4: force vs. pressure test</h2>
+  <h2>Force vs. pressure test</h2>
   <ol>
     <li>Hang the muscle from the load cell on the test stand, with the compressor, tee and pressure sensor on the same air line.</li>
     <li>Close the Arduino IDE, plug the stand's Arduino into the laptop, open the <a href="tools/muscle-characterization.html">muscle characterization page</a> in Chrome or Edge, and click <b>Connect Arduino</b>.</li>
     <li>With the muscle deflated and nothing pulling, click <b>Zero</b>.</li>
-    <li>Set the turnbuckle, and type how many mm shorter than its resting length the muscle is held (read it on the ruler behind the muscle).</li>
-    <li>Click <b>Start recording</b>, slowly raise the pressure with the regulator, slowly lower it, and click <b>Stop</b>.</li>
-    <li>Do the same at two more turnbuckle settings. Keep the force under about 40 N.</li>
-    <li>Enter the muscle's length, diameter and braid turns, then save the model for the jaw calculator.</li>
+    <li>Tighten the turnbuckle until the muscle is just snug.</li>
+    <li>Click <b>Start recording</b>. Raise the pressure in 1 psi steps up to about 5 psi, waiting about 3 seconds at each step. Let it come back down, then click <b>Stop</b>. Keep the force under about 40 N.</li>
+    <li>Do 3 trials. Each Start is a new trial.</li>
+    <li>Click <b>Save model</b> for the jaw calculator.</li>
   </ol>
-  <p class="small">No Connect Arduino? Use the Serial Monitor (115200 baud, Newline): <code>t</code> to zero, <code>c12</code> for the contraction in mm, <code>s</code> to start and stop recording. Then paste everything into the muscle characterization page as is.</p>
+  <p class="small">No Connect Arduino? Use the Serial Monitor (115200 baud, Newline): <code>t</code> to zero, <code>s</code> to start and stop recording. Then paste everything into the muscle characterization page as is.</p>
 
-  <h2>Weeks 4 and 10: lift test</h2>
+  <h2>Lift test</h2>
   <ol>
-    <li>Hang a known mass from the muscle (Week 4) or from the jaw's bite point (Week 10). Tape a ruler behind it.</li>
+    <li>Hang a known mass from the muscle or from the jaw's bite point. Tape a ruler behind it.</li>
     <li>Put the syringe on the air line instead of the compressor, so you can read the volume.</li>
     <li>Push the syringe one mark at a time and write down the volume and the pressure at each mark. Then come back down the same way.</li>
     <li>Measure how far the mass rose at the top.</li>
