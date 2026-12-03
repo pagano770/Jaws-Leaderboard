@@ -165,7 +165,7 @@ details.more h3 { margin: 22px 0 8px; }
       </div>
       <div class="step">
         <b>Record a run</b>
-        <p>Turnbuckle just snug. Click Start, slowly raise the pressure, slowly lower it, then click Stop. Do 3 runs.</p>
+        <p>Turnbuckle just snug. Click Start, slowly raise the pressure, slowly lower it, then click Stop. <b>Each time you click Start is a new trial.</b> Do 3 trials.</p>
         <div class="buttons"><button type="button" id="recBtn" disabled>Start recording</button><button type="button" id="undoBtn" disabled>Delete last run</button></div>
       </div>
     </div>
@@ -213,12 +213,11 @@ details.more h3 { margin: 22px 0 8px; }
       <div>
         <div class="row"><label for="D0">Contracted diameter D (mm)</label><input type="number" id="D0" value="38.1" step="0.1"></div>
         <div class="row"><label for="thetaIn">Braid angle θ (deg)</label><input type="number" id="thetaIn" step="0.1" placeholder="given in lab"></div>
-        <p class="hint">Only used for the ideal line and efficiency. Contracted diameter: 1.5 in = 38.1 mm. The braid angle is given in lab.</p>
+        <p class="hint">Only used for the efficiency number. Contracted diameter: 1.5 in = 38.1 mm. The braid angle is given in lab.</p>
       </div>
       <div>
         <label class="check"><input type="checkbox" id="offset" checked><span>Allow a threshold pressure<small>Adds c₀ so force can start above zero pressure.</small></span></label>
-        <label class="check"><input type="checkbox" id="fitLine"><span>Show line of best fit</span></label>
-        <label class="check"><input type="checkbox" id="ideal" checked><span>Show the ideal line</span></label>
+        <label class="check"><input type="checkbox" id="fitLine" checked><span>Show line of best fit</span></label>
         <div class="row"><label for="unit">Pressure axis</label><select id="unit"><option value="psi" selected>psi</option><option value="kpa">kPa</option></select></div>
       </div>
     </div>
@@ -429,7 +428,7 @@ details.more h3 { margin: 22px 0 8px; }
     $("legend1").innerHTML = info.map(x => "<span>" + shapeSvg(SHAPES[x.i % 5], colorFor(x.i), true) + "Trial " + x.t + "</span>").join("") +
       "<span>" + shapeSvg("circle", cssv("--muted"), false) + "falling pressure</span>" +
       ($("fitLine").checked ? "<span><svg width='20' height='12'><line x1='0' y1='6' x2='20' y2='6' stroke='" + cssv("--muted") + "' stroke-width='2'/></svg>line of best fit</span>" : "") +
-      ($("ideal").checked && c1Ideal > 0 ? "<span><svg width='20' height='12'><line x1='0' y1='6' x2='20' y2='6' stroke='" + cssv("--muted") + "' stroke-width='1.5' stroke-dasharray='4 3'/></svg>ideal</span>" : "");
+      (false ? "<span><svg width='20' height='12'><line x1='0' y1='6' x2='20' y2='6' stroke='" + cssv("--muted") + "' stroke-width='1.5' stroke-dasharray='4 3'/></svg>ideal</span>" : "");
 
     const xs = p => psiAxis ? p.psi : p.P;
     const Pmax = Math.max(...pts.map(p => p.P));
@@ -439,7 +438,7 @@ details.more h3 { margin: 22px 0 8px; }
       points: pts.map(p => ({ x: xs(p), y: p.F, ci: ci(p), hollow: p.dir === "down",
         tip: "<b>Trial " + p.trial + "</b> · " + (p.dir === "up" ? "rising" : "falling") + "<br>" + f(p.psi, 2) + " psi → " + f(p.F, 2) + " N<br>line " + f(pred(p), 2) + " N" })),
       lines: ($("fitLine").checked ? [{ pts: [[P1, P1 * c1 + c0], [Pmax, Pmax * c1 + c0]].map(q => [psiAxis ? q[0] / KPA : q[0], q[1]]), label: "fit" }] : [])
-        .concat($("ideal").checked && c1Ideal > 0 ? [{ pts: [[0, 0], [Pmax, Pmax * c1Ideal]].map(q => [psiAxis ? q[0] / KPA : q[0], q[1]]), dash: true, label: "ideal" }] : [])
+        .concat(false ? [{ pts: [[0, 0], [Pmax, Pmax * c1Ideal]].map(q => [psiAxis ? q[0] / KPA : q[0], q[1]]), dash: true, label: "ideal" }] : [])
     };
     const mx = Math.max(...pts.map(p => Math.max(p.F, pred(p)))) * 1.08;
     plots.c2 = {
@@ -622,7 +621,7 @@ details.more h3 { margin: 22px 0 8px; }
       const f = line.split(",").map(Number);
       if (ser.calStage === 2) { finishCal(f[4]); return; }
       showLive(f[3], f[4]);
-      if (ser.rec) { addStepLine(line); ser.runPts++; runMsg("Recording: " + ser.runPts + " points. Slowly raise the pressure, then lower it."); }
+      if (ser.rec) { const parts = line.split(","); parts[1] = String(ser.trialNo); addStepLine(parts.join(",")); ser.runPts++; runMsg("Recording trial " + ser.trialNo + ": " + ser.runPts + " points. Slowly raise the pressure, then lower it."); }
       return;
     }
     if (/^# zeroed/.test(line)) {
@@ -634,7 +633,7 @@ details.more h3 { margin: 22px 0 8px; }
     if ((m = line.match(/^# STOPPED(?: \((.*)\))?:/))) {
       const wasRec = ser.rec; ser.rec = false; serSetUI(); serSend("l1");
       if (m[1]) runMsg("Stopped: " + m[1] + ". " + ser.runPts + " points kept.", true);
-      else if (wasRec) runMsg("Run saved: " + ser.runPts + " points. Let the air out, then record the next run.");
+      else if (wasRec) runMsg("Trial " + ser.trialNo + " saved: " + ser.runPts + " points. Let the air out, then click Start again for the next trial.");
       return;
     }
     if (/^# ERROR/.test(line)) { runMsg(line.replace(/^# /, ""), true); return; }
@@ -701,8 +700,9 @@ details.more h3 { margin: 22px 0 8px; }
   $("recBtn").addEventListener("click", () => {
     if (ser.rec) { serSend("s"); return; }
     const mm = 0;
+    ser.trialNo = (isExample ? 0 : Math.max(0, ...parse($("raw").value).map(p => p.trial))) + 1;
     ser.runStart = isExample ? 0 : $("raw").value.length; ser.runPts = 0; ser.rec = true; serSetUI();
-    runMsg("Recording… slowly raise the pressure.");
+    runMsg("Recording trial " + ser.trialNo + "… slowly raise the pressure.");
     serSend("c" + mm); serSend("s");
   });
   $("undoBtn").addEventListener("click", () => {
@@ -716,7 +716,7 @@ details.more h3 { margin: 22px 0 8px; }
   let timer; const later = () => { clearTimeout(timer); timer = setTimeout(update, 120); };
   $("raw").addEventListener("input", () => { if (isExample) { isExample = false; $("exampleTag").hidden = true; } later(); });
   ["D0", "thetaIn"].forEach(id => $(id).addEventListener("input", later));
-  ["offset", "ideal", "fitLine", "unit"].forEach(id => $(id).addEventListener("change", update));
+  ["offset", "fitLine", "unit"].forEach(id => $(id).addEventListener("change", update));
   $("moreBox").addEventListener("toggle", drawAll);
   $("clearBtn").addEventListener("click", () => {
     const b = $("clearBtn");
