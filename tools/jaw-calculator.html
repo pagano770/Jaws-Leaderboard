@@ -98,7 +98,7 @@ canvas { display: block; width: 100%; height: 100%; }
   <a class="back" href="../guide.html">← JAWS Project</a>
   <header>
     <h1>Jaw Force Calculator</h1>
-    <p>Enter your jaw measurements and pressure for each orientation A–G. The page predicts the bite force with a moment balance about the hinge, adds an error bar, and compares it with your real squeezes.</p>
+    <p>Enter your jaw measurements and pressure for each setup you test. A setup is one place the muscles sit on the jaw's rails; number them 1 to 7. The page predicts the bite force with a moment balance about the hinge, adds an error bar, and compares it with your real squeezes.</p>
   <p class="howto"><a href="https://drive.google.com/file/d/1Opzebr57eLpjEqtTshrPqxRlIau0_ySk/view?usp=sharing" target="_blank" rel="noopener">How to use this page</a> (step-by-step guide in Google Drive, Rowan sign-in needed)</p>
   </header>
 
@@ -108,7 +108,7 @@ canvas { display: block; width: 100%; height: 100%; }
     <h2>1. Jaw setup</h2>
     <div class="settings">
       <label>Team name<input type="text" id="team" maxlength="24"></label>
-      <label hidden>Jaw<select id="jaw"><option value="generic">Generic (muscle angle can move, A–G)</option><option value="human">Human</option><option value="cat">Cat</option></select></label>
+      <label hidden>Jaw<select id="jaw"><option value="generic">Standard jaw (muscles on rails)</option><option value="human">Human</option><option value="cat">Cat</option></select></label>
       <label>Muscle force<select id="mode"><option value="1">Sum of both muscles</option><option value="2">Average of both muscles</option></select></label>
       <label hidden>Muscle model<select id="mm"><option value="measured">From the Muscle Characterization page</option></select></label>
       <label id="aLbl">Muscle coefficient a (N/mm)<input type="number" id="a" step="0.1"></label>
@@ -127,7 +127,7 @@ canvas { display: block; width: 100%; height: 100%; }
     <p class="hint" id="geoHint">All distances in mm, measured from your free-body diagram. θ is how far the muscle tilts from vertical. R_MX and R_MY are the sideways and up-down distances from the hinge to where the muscle pulls, and R_LC is the distance from the hinge to the load cell. b is how much each muscle shortens with no load, and x is how much it shortens while pressing the load cell. Measured squeezes are in newtons, separated by commas.</p>
     <div class="table-scroll">
       <table id="geo">
-        <thead><tr><th id="geoFirst">Orientation</th><th>θ<small>deg</small></th><th>R_MX<small>mm</small></th><th>R_MY<small>mm</small></th><th>R_LC<small>mm</small></th><th class="bcol">b1<small>mm</small></th><th class="bcol">b2<small>mm</small></th><th class="xcol">x1<small>mm</small></th><th class="xcol">x2<small>mm</small></th><th class="pcol">Pressure<small>psi</small></th><th>Measured squeezes<small>N, e.g. 9.1, 9.6</small></th></tr></thead>
+        <thead><tr><th id="geoFirst">Setup</th><th>θ<small>deg</small></th><th>R_MX<small>mm</small></th><th>R_MY<small>mm</small></th><th>R_LC<small>mm</small></th><th class="bcol">b1<small>mm</small></th><th class="bcol">b2<small>mm</small></th><th class="xcol">x1<small>mm</small></th><th class="xcol">x2<small>mm</small></th><th class="pcol">Pressure<small>psi</small></th><th>Measured squeezes<small>N, e.g. 9.1, 9.6</small></th></tr></thead>
         <tbody></tbody>
       </table>
     </div>
@@ -142,7 +142,7 @@ canvas { display: block; width: 100%; height: 100%; }
     <h2>2. Results</h2>
     <div class="table-scroll">
       <table id="res">
-        <thead><tr><th id="resFirst">Orientation</th><th>Predicted<small>N ± error bar</small></th><th>Measured<small>average (n)</small></th><th>% error</th><th>Inside error bar?</th><th class="bestcol">Best angle θ<small>deg</small></th></tr></thead>
+        <thead><tr><th id="resFirst">Setup</th><th>Predicted<small>N ± error bar</small></th><th>Measured<small>average (n)</small></th><th>% error</th><th>Inside error bar?</th><th class="bestcol">Best angle θ<small>deg</small></th></tr></thead>
         <tbody></tbody>
       </table>
     </div>
@@ -160,10 +160,10 @@ canvas { display: block; width: 100%; height: 100%; }
       <h2>Predicted vs. measured</h2>
       <p class="hint">Dark bar: predicted force with its error bar. Gold bar: the average of your real squeezes. If the gold bar lands inside the error bar, the prediction worked.</p>
       <div class="legend"><span><i style="background:var(--air)"></i>Predicted (± error bar)</span><span><i style="background:var(--gold);outline:1px solid var(--gold-dk)"></i>Measured (mean ± SD)</span></div>
-      <div class="chart-wrap"><canvas id="cBars" aria-label="Calculated and measured force for each orientation"></canvas></div>
+      <div class="chart-wrap"><canvas id="cBars" aria-label="Calculated and measured force for each setup"></canvas></div>
     </div>
     <div class="panel" id="angPanel">
-      <h2>Force vs. muscle angle, orientation <span id="angOri">A</span></h2>
+      <h2>Force vs. muscle angle, setup <span id="angOri">1</span></h2>
       <p class="hint">How the predicted force would change if only the muscle's tilt changed. Dot: your angle. Star: the angle that gives the most force.</p>
       <div class="legend"><span><i style="background:var(--air);height:3px;vertical-align:3px"></i>Predicted F_LC</span><span>● your angle</span><span>★ best angle</span></div>
       <div class="chart-wrap"><canvas id="cAng" aria-label="Predicted force as the muscle angle changes"></canvas></div>
@@ -172,7 +172,7 @@ canvas { display: block; width: 100%; height: 100%; }
 
   <details class="panel">
     <summary style="cursor:pointer"><h2 style="margin:0;display:inline">3. Show the math</h2></summary>
-    <div class="math-head" style="margin-top:10px"><label style="font-size:.9rem" id="mathOriLbl">Orientation <select id="mathOri"></select></label></div>
+    <div class="math-head" style="margin-top:10px"><label style="font-size:.9rem" id="mathOriLbl">Setup <select id="mathOri"></select></label></div>
     <div class="math" id="math"></div>
   </details>
 
@@ -180,7 +180,7 @@ canvas { display: block; width: 100%; height: 100%; }
     <h2>4. Pressure for a target force <small style="font-weight:normal;color:var(--muted)">(Challenge 1)</small></h2>
     <p class="hint">Type the bite force you need. The page tells you the pressure to use, with a range.</p>
     <div class="lb">
-      <label id="tOriLbl">Orientation<select id="tOri"></select></label>
+      <label id="tOriLbl">Setup<select id="tOri"></select></label>
       <label>Target force at the load cell (N)<input type="number" id="tF" value="15" step="0.5" min="0"></label>
     </div>
     <div class="math" id="tOut"></div>
@@ -204,8 +204,8 @@ canvas { display: block; width: 100%; height: 100%; }
 <script>
 (function () {
   const $ = id => document.getElementById(id);
-  const LABELS = ["A", "B", "C", "D", "E", "F", "G", "Human", "Cat"];
-  const IDS = ["A", "B", "C", "D", "E", "F", "G", "ALT1", "ALT2"]; // config ids on the scoreboard
+  const LABELS = ["1", "2", "3", "4", "5", "6", "7", "Human", "Cat"];
+  const IDS = ["1", "2", "3", "4", "5", "6", "7", "ALT1", "ALT2"]; // config ids on the scoreboard
   const JAWOF = ["generic", "generic", "generic", "generic", "generic", "generic", "generic", "human", "cat"];
   const JAWNAME = { generic: "Generic jaw", human: "Human jaw", cat: "Cat jaw" };
   const shown = i => JAWOF[i] === (D.jaw || "generic");
@@ -264,12 +264,12 @@ canvas { display: block; width: 100%; height: 100%; }
       ? "Distances in mm from the hinge. θ: how far the muscle tilts from vertical. R_MX, R_MY: sideways and up-down distance to where the muscle attaches. R_LC: distance to the load cell. Pressure: psi during the squeeze. Measured squeezes: newtons, separated by commas." + (D.mdl && !D.mdl.c2 ? "" : " x: how much each muscle is shorter than its relaxed length while squeezing.")
       : "All distances in mm, measured from your free-body diagram. θ is how far the muscle tilts from vertical. R_MX and R_MY are the sideways and up-down distances from the hinge to where the muscle pulls, and R_LC is the distance from the hinge to the load cell. b is how much each muscle shortens with no load, and x is how much it shortens while pressing the load cell. Measured squeezes are in newtons, separated by commas.";
   }
-  const oriWord = n => fixedJaw() ? "jaw" : "orientation" + (n > 1 ? "s" : "");
+  const oriWord = n => fixedJaw() ? "jaw" : "setup" + (n > 1 ? "s" : "");
   function showJaw() {
     const fx = fixedJaw();
     document.body.classList.toggle("fixedjaw", fx);
     $("angPanel").hidden = fx;
-    $("geoFirst").textContent = $("resFirst").textContent = fx ? "Jaw" : "Orientation";
+    $("geoFirst").textContent = $("resFirst").textContent = fx ? "Jaw" : "Setup";
     $("mathOriLbl").hidden = $("tOriLbl").hidden = fx;
   }
   function parseMeas(s) { return String(s).split(/[,;\s]+/).map(parseFloat).filter(v => isFinite(v)); }
@@ -397,7 +397,7 @@ canvas { display: block; width: 100%; height: 100%; }
     const valid = rows.filter(R => R.valid);
     const top = valid.length ? valid.reduce((a, b) => b.F > a.F ? b : a) : null;
     $("sBest").innerHTML = top ? f(top.F, 2) + "<small>N</small>" : "–";
-    $("sBestS").textContent = top ? (fixedJaw() ? JAWNAME[D.jaw].toLowerCase() : "orientation " + top.label) : "";
+    $("sBestS").textContent = top ? (fixedJaw() ? JAWNAME[D.jaw].toLowerCase() : "setup " + top.label) : "";
 
     const VIS = LABELS.filter((L, i) => shown(i));
     const sel = $("mathOri"), cur = VIS.includes(sel.value) ? sel.value : VIS[0];
@@ -413,7 +413,7 @@ canvas { display: block; width: 100%; height: 100%; }
   function renderMath(i) {
     const R = M.rows.find(r => r.i === i), g = D.geom[i], el = $("math");
     $("angOri").textContent = LABELS[i];
-    if (!R || !R.valid) { el.innerHTML = "<p>" + (fixedJaw() ? "The " + JAWNAME[D.jaw].toLowerCase() : "Orientation " + LABELS[i]) + " is missing measurements in the Jaw setup table.</p>"; return; }
+    if (!R || !R.valid) { el.innerHTML = "<p>" + (fixedJaw() ? "The " + JAWNAME[D.jaw].toLowerCase() : "Setup " + LABELS[i]) + " is missing measurements in the Jaw setup table.</p>"; return; }
     const [th, RMX, RMY, RLC, b1, b2, x1, x2] = g, md = D.mdl;
     const Fv = [-R.FM * Math.sin(th * Math.PI / 180), R.FM * Math.cos(th * Math.PI / 180)];
     const tot = R.contrib.reduce((s, x) => s + x, 0) || 1;
@@ -455,22 +455,22 @@ canvas { display: block; width: 100%; height: 100%; }
         "<p class='eq'>% error = |measured − calculated| ÷ calculated × 100 = " + f(R.pctErr, 1) + "%</p>" +
         (R.within ? "<p>The measurement is within 2σ_F of the prediction, so it is consistent with the model.</p>"
                   : "<p>The measurement is outside 2σ_F, so something the model leaves out matters here (friction, muscle stretch, bending, the linear muscle model).</p>");
-    } else cmp += "<p>No measured squeezes for this orientation yet.</p>";
+    } else cmp += "<p>No measured squeezes for this setup yet.</p>";
     s.push(cmp + "</section>");
     if (M.measured) {
       const withData = M.rows.filter(r => isFinite(r.ratio));
-      s.push("<section><h3>8. How well the muscle model predicts the jaw <small>(all orientations)</small></h3>" +
-        "<p class='eq'>η = measured ÷ calculated, for each orientation with squeezes</p>" +
+      s.push("<section><h3>8. How well the muscle model predicts the jaw <small>(all setups)</small></h3>" +
+        "<p class='eq'>η = measured ÷ calculated, for each setup with squeezes</p>" +
         (withData.length ? "<p class='eq'>" + withData.map(r => r.label + ": " + f(r.measMean, 2) + " ÷ " + f(r.F, 2) + " = " + f(r.ratio, 2)).join("; ") + "</p><p class='eq'>Average η = <b>" + f(M.eta, 2) + "</b></p>" +
           "<p>Below 1, the jaw loses force the model leaves out (pivot friction, flexing, misalignment). Above 1, the muscle model is underpredicting, which points back to the characterization.</p>"
-          : "<p>Needs measured squeezes for at least one orientation.</p>") + "</section>");
+          : "<p>Needs measured squeezes for at least one setup.</p>") + "</section>");
       el.innerHTML = s.join(""); return;
     }
-    let ls = "<section><h3>8. Your muscle coefficient from least squares <small>(all orientations)</small></h3>" +
+    let ls = "<section><h3>8. Your muscle coefficient from least squares <small>(all setups)</small></h3>" +
       "<p class='eq'>Model: F = k·u, u = c(b1 − x1 + b2 − x2)(R_MX cos θ + R_MY sin θ) ÷ R_LC</p>" +
       "<p class='eq'>Minimize S(k) = Σ(F_i − k u_i)² → dS/dk = 0 → k = Σ(u_i F_i) ÷ Σ(u_i²)</p>";
     ls += isFinite(M.k) ? "<p class='eq'>k = " + f(M.k, 3) + " N/mm → a_fit = −k = <b>" + f(M.aFit, 2) + " N/mm</b> (class value a = " + f(D.a, 2) + "), R² = " + f(M.R2, 3) + " from " + M.U.length + " squeezes</p>"
-                        : "<p>Needs measured squeezes for at least one orientation.</p>";
+                        : "<p>Needs measured squeezes for at least one setup.</p>";
     s.push(ls + "</section>");
     el.innerHTML = s.join("");
   }
@@ -482,7 +482,7 @@ canvas { display: block; width: 100%; height: 100%; }
     if (!D.mdl) { out.innerHTML = "<p>Load your muscle model in section 1 first (from the Muscle Characterization page).</p>"; return; }
     const md = D.mdl, c = D.mode === 2 ? 0.5 : 1, noX = !md.c2;
     let [thD, RMX, RMY, RLC, , , x1, x2] = D.geom[i]; if (noX) { x1 = 0; x2 = 0; }
-    if (![thD, RMX, RMY, RLC, x1, x2].every(v => isFinite(v)) || RLC <= 0) { out.innerHTML = "<p>Fill in θ, R_MX, R_MY" + (noX ? " and R_LC" : ", R_LC, x1 and x2") + " for " + (fixedJaw() ? "the " + JAWNAME[D.jaw].toLowerCase() : "orientation " + LABELS[i]) + " in section 1. You don't need a pressure for this one.</p>"; return; }
+    if (![thD, RMX, RMY, RLC, x1, x2].every(v => isFinite(v)) || RLC <= 0) { out.innerHTML = "<p>Fill in θ, R_MX, R_MY" + (noX ? " and R_LC" : ", R_LC, x1 and x2") + " for " + (fixedJaw() ? "the " + JAWNAME[D.jaw].toLowerCase() : "setup " + LABELS[i]) + " in section 1. You don't need a pressure for this one.</p>"; return; }
     if (!(tF > 0)) { out.innerHTML = "<p>Enter the target force.</p>"; return; }
     const th = thD * Math.PI / 180, cs = Math.cos(th), sn = Math.sin(th);
     const arm = RMX * cs + RMY * sn, e1 = x1 / md.L0, e2 = x2 / md.L0;
@@ -555,7 +555,7 @@ canvas { display: block; width: 100%; height: 100%; }
   function drawAngle() {
     const { cv, ctx, W, H } = setup("cAng"), i = LABELS.indexOf($("mathOri").value), r = M.rows.find(q => q.i === i);
     const L = 50, Rm = 12, T = 12, B = 42, pw = W - L - Rm, ph = H - T - B;
-    if (!r || !r.valid) { ctx.fillStyle = css("--muted"); ctx.font = "13px Helvetica, Arial, sans-serif"; ctx.textAlign = "center"; ctx.fillText("Fill in orientation " + LABELS[i] + " to see this graph", W / 2, H / 2); cv._hits = []; return; }
+    if (!r || !r.valid) { ctx.fillStyle = css("--muted"); ctx.font = "13px Helvetica, Arial, sans-serif"; ctx.textAlign = "center"; ctx.fillText("Fill in setup " + LABELS[i] + " to see this graph", W / 2, H / 2); cv._hits = []; return; }
     const [, RMX, RMY, RLC] = D.geom[i];
     const F = t => r.FM * (RMX * Math.cos(t * Math.PI / 180) + RMY * Math.sin(t * Math.PI / 180)) / RLC;
     const pts = []; for (let t = 0; t <= 90; t += 0.5) pts.push([t, F(t)]);
@@ -608,7 +608,7 @@ canvas { display: block; width: 100%; height: 100%; }
     setTimeout(() => { delete $("clearBtn").dataset.armed; $("clearBtn").textContent = "Clear everything"; }, 3000);
   });
   $("copyBtn").addEventListener("click", async () => {
-    const head = ["Orientation", "theta (deg)", "R_MX (mm)", "R_MY (mm)", "R_LC (mm)", "b1 (mm)", "b2 (mm)", "x1 (mm)", "x2 (mm)", "F_M (N)", "Torque (N*mm)", "Calculated F_LC (N)", "Uncertainty (N)", "Measured mean (N)", "SD (N)", "n", "% error", "Best angle (deg)"];
+    const head = ["Setup", "theta (deg)", "R_MX (mm)", "R_MY (mm)", "R_LC (mm)", "b1 (mm)", "b2 (mm)", "x1 (mm)", "x2 (mm)", "F_M (N)", "Torque (N*mm)", "Calculated F_LC (N)", "Uncertainty (N)", "Measured mean (N)", "SD (N)", "n", "% error", "Best angle (deg)"];
     const lines = [head.join("\t")].concat(M.rows.map(R => [R.label, ...D.geom[R.i].map(v => isFinite(v) ? v : ""),
       R.valid ? f(R.FM, 2) : "", R.valid ? f(R.tau, 1) : "", R.valid ? f(R.F, 2) : "", R.valid ? f(R.sigF, 2) : "",
       R.measN ? f(R.measMean, 2) : "", R.measN ? f(R.measSD, 2) : "", R.measN || "", isFinite(R.pctErr) ? f(R.pctErr, 1) : "", R.valid ? f(R.thetaBest, 1) : ""].join("\t")));
