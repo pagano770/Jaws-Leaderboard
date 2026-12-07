@@ -44,9 +44,10 @@ const float P_GAIN   = 1.000;
 const float P_OFFSET = 0.000;
 
 // ---------- recording ----------
-const unsigned long REC_MS   = 250;   // one STEP point every 0.25 s while recording
+const unsigned long REC_MS   = 100;   // one STEP point every 0.1 s while recording (most HX711 boards make 10 readings/s, so this is as fast as they go. Boards with the RATE pin tied to VCC make 80/s: then use 20)
 const float MIN_PSI          = 0.3;   // ignore points below this (muscle not pressurized yet)
-const float FORCE_LIMIT_N    = 40.0;  // 5 kg load cell: stop above this. Use 90 for a 10 kg cell.
+const float FORCE_WARN_N     = 40.0;  // 5 kg load cell: print a warning above this but KEEP recording. Use 80 for a 10 kg cell.
+const float FORCE_LIMIT_N    = 60.0;  // stop recording above this (about 120% of a 5 kg cell's rating). Use 115 for a 10 kg cell.
 const float PSI_LIMIT        = 60.0;  // stop above this pressure
 
 // ---------- leak test (k) ----------
@@ -66,7 +67,8 @@ bool live = false;
 bool recording = false;
 unsigned long lastSample = 0, recStart = 0, lastGoodForce = 0;
 int missed = 0;   // load cell readings skipped during this recording
-// running sums for the current 0.25 s recording window
+bool warned = false;   // already printed the force warning during this recording
+// running sums for the current recording window (REC_MS long)
 float wP = 0, wP2 = 0, wF = 0, wF2 = 0; int wN = 0;
 // summary of the current recording
 int recPoints = 0; float recMaxP = 0, recMaxF = 0;
@@ -118,7 +120,7 @@ void resetWindow() { wP = wP2 = wF = wF2 = 0; wN = 0; }
 
 void startRecording() {
   recording = true; live = false;
-  recPoints = 0; recMaxP = 0; recMaxF = 0; missed = 0;
+  recPoints = 0; recMaxP = 0; recMaxF = 0; missed = 0; warned = false;
   resetWindow();
   recStart = lastSample = lastGoodForce = millis();
   Serial.print(F("# RECORDING trial ")); Serial.print(trial);
@@ -137,7 +139,7 @@ void stopRecording(const __FlashStringHelper *why) {
   if (recPoints < 5 && !why) Serial.println(F("# Few points: was the muscle pressurized above 0.3 psi?"));
 }
 
-// called every loop while recording: sample ~10x per window, print one averaged point per window
+// called every loop while recording: print one point per REC_MS window (averaging whatever readings fell in it)
 void recordTick() {
   float p = readPsi(), f = readForceN();
   if (isnan(f)) {
@@ -149,6 +151,11 @@ void recordTick() {
   wP += p; wP2 += p * p; wF += f; wF2 += f * f; wN++;
 
   if (fabs(f) > FORCE_LIMIT_N) { stopRecording(F("FORCE LIMIT, let the pressure out now")); return; }
+  if (fabs(f) > FORCE_WARN_N && !warned) {
+    warned = true;
+    Serial.print(F("# WARNING: force went above ")); Serial.print(FORCE_WARN_N, 0);
+    Serial.println(F(" N. Recording continues. A 5 kg load cell is rated for about 49 N."));
+  }
   if (p > PSI_LIMIT)     { stopRecording(F("PRESSURE LIMIT, let the pressure out now")); return; }
 
   if (millis() - lastSample >= REC_MS) {
