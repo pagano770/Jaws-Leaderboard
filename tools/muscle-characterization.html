@@ -175,6 +175,11 @@ details.more h3 { margin: 22px 0 8px; }
 
   <section class="panel">
     <h2>1. Your results</h2>
+    <div class="buttons" id="muscleBar" style="margin-bottom:14px;align-items:center">
+      <label for="muscleSel"><b>Muscle</b></label><select id="muscleSel" aria-label="Choose muscle"></select>
+      <input type="text" id="mname" maxlength="30" placeholder="Name, e.g. Muscle 1" style="max-width:200px" aria-label="Muscle name">
+      <button type="button" id="addMuscle">Add muscle</button><button type="button" id="delMuscle">Delete muscle</button>
+    </div>
     <div class="stats two">
       <div class="panel stat"><div class="k">Force per psi</div><div class="v" id="sC1">–</div><div class="sub" id="sC1s"></div></div>
       <div class="panel stat"><div class="k">Max force</div><div class="v" id="sC2">–</div><div class="sub" id="sC2s"></div></div>
@@ -182,17 +187,22 @@ details.more h3 { margin: 22px 0 8px; }
     <div class="legend" id="legend1" style="margin-top:14px"></div>
     <div class="chart-wrap"><canvas id="c1" aria-label="Force versus pressure"></canvas></div>
     <div class="eq" id="eq" style="margin-top:10px">–</div>
-    <div class="buttons" style="margin-top:10px"><button id="clearBtn" type="button">Clear data</button><span class="status" id="status"></span></div>
+    <div class="buttons" style="margin-top:10px"><button id="clearBtn" type="button">Clear this muscle</button><span class="status" id="status"></span></div>
   </section>
 
   <section class="panel">
-    <h2>2. Each run</h2>
+    <h2>2. Each run (this muscle)</h2>
     <div class="table-scroll"><table><thead id="th"></thead><tbody id="tb"></tbody></table></div>
+  </section>
+
+  <section class="panel" id="allMuscles" hidden>
+    <h2>All muscles</h2>
+    <div class="table-scroll"><table><thead><tr><th>Muscle</th><th>Readings</th><th>Force per psi (N/psi)</th><th>Max force (N)</th></tr></thead><tbody id="amBody"></tbody></table></div>
   </section>
 
   <section class="panel" id="export">
     <h2>3. Save for the jaw calculator</h2>
-    <div class="buttons"><input type="text" id="mname" maxlength="30" placeholder="Muscle name, e.g. Muscle 1" style="max-width:240px"><button type="button" class="primary" id="saveModel">Save model</button><span class="status" id="modelStatus"></span></div>
+    <div class="buttons"><button type="button" class="primary" id="saveModel">Save this muscle for the jaw calculator</button><span class="status" id="modelStatus"></span></div>
   </section>
 
   <details class="panel more" id="moreBox">
@@ -341,8 +351,37 @@ details.more h3 { margin: 22px 0 8px; }
   function modelObj() {
     return FIT && { v: 1, name: ($("mname").value || "").trim() || "Muscle", c1: +FIT.c1.toFixed(5), c2: +FIT.c2.toFixed(5), c0: +FIT.c0.toFixed(3), L0: FIT.L0, R2: +FIT.R2.toFixed(3), n: FIT.n, maxPsi: +FIT.maxPsi.toFixed(1), date: new Date().toISOString().slice(0, 10), example: !!FIT.example };
   }
+  // ---------- several muscles, each with its own data ----------
+  let muscles = [{ name: "Muscle 1", raw: "" }], active = 0;
+  const label = (m, i) => (m.name || "").trim() || "Muscle " + (i + 1);
+  function refreshSel() {
+    const sel = $("muscleSel"); sel.innerHTML = "";
+    muscles.forEach((m, i) => { const o = document.createElement("option"); o.value = i; o.textContent = label(m, i); sel.appendChild(o); });
+    sel.value = active;
+  }
+  function renderSummary() {
+    $("allMuscles").hidden = muscles.length < 2;
+    $("amBody").innerHTML = muscles.map((m, i) => {
+      const pts = parse(m.raw || "");
+      let c1 = "–", mx = "–";
+      if (pts.length >= 3) {
+        const c = lsq(pts.map(q => [q.P, 1]), pts.map(q => q.F));
+        if (c) c1 = f(c[0] * KPA, 3);
+        mx = f(Math.max(...pts.map(q => q.F)), 1);
+      }
+      return "<tr><td>" + label(m, i).replace(/</g, "&lt;") + (i === active ? " (shown above)" : "") + "</td><td class='num'>" + pts.length + "</td><td class='num'>" + c1 + "</td><td class='num'>" + mx + "</td></tr>";
+    }).join("");
+  }
   function persist() {
-    try { localStorage.setItem(SAVE, JSON.stringify({ raw: isExample ? null : $("raw").value, name: $("mname").value })); } catch (e) {}
+    muscles[active].raw = $("raw").value; muscles[active].name = $("mname").value;
+    try { localStorage.setItem(SAVE, JSON.stringify({ muscles, active })); } catch (e) {}
+    refreshSel(); renderSummary();
+  }
+  function switchTo(i) {
+    persist(); active = i; ser.runStart = null;
+    $("raw").value = muscles[i].raw || ""; $("mname").value = muscles[i].name || "";
+    isExample = false; $("exampleTag").hidden = true;
+    serSetUI(); update();
   }
   const say = (msg, err) => { $("modelStatus").className = "status" + (err ? " err" : ""); $("modelStatus").textContent = msg; };
   $("saveModel").addEventListener("click", () => {
@@ -352,6 +391,17 @@ details.more h3 { margin: 22px 0 8px; }
     catch (e) { say("This browser blocked saving. Use Copy model code instead.", true); }
   });
   $("mname").addEventListener("input", persist);
+  $("muscleSel").addEventListener("change", e => switchTo(+e.target.value));
+  $("addMuscle").addEventListener("click", () => { persist(); muscles.push({ name: "Muscle " + (muscles.length + 1), raw: "" }); switchTo(muscles.length - 1); $("mname").select(); });
+  $("delMuscle").addEventListener("click", () => {
+    const b = $("delMuscle");
+    if (muscles.length < 2) { say("You only have one muscle. Use Clear this muscle to empty it.", true); return; }
+    if (!b.dataset.armed) { b.dataset.armed = "1"; b.textContent = "Click again to delete"; setTimeout(() => { delete b.dataset.armed; b.textContent = "Delete muscle"; }, 3000); return; }
+    delete b.dataset.armed; b.textContent = "Delete muscle";
+    muscles.splice(active, 1); active = Math.min(active, muscles.length - 1);
+    $("raw").value = muscles[active].raw || ""; $("mname").value = muscles[active].name || "";
+    ser.runStart = null; serSetUI(); update();
+  });
 
   function shapeSvg(shape, color, filled) {
     const fill = filled ? color : "none", s = "stroke='" + color + "' stroke-width='1.6' fill='" + fill + "'";
@@ -455,6 +505,7 @@ details.more h3 { margin: 22px 0 8px; }
     $("recBtn").textContent = ser.rec ? "Stop recording" : "Start recording";
     $("recBtn").classList.toggle("rec", ser.rec);
     $("undoBtn").disabled = ser.rec || ser.runStart === null;
+    ["muscleSel", "addMuscle", "delMuscle"].forEach(id => $(id).disabled = ser.rec);
         if (!on) { $("livePsi").innerHTML = "–<small>psi</small>"; $("liveN").innerHTML = "–<small>N</small>"; }
   }
   async function serSend(cmd) { if (ser.writer) { try { await ser.writer.write(cmd + "\n"); } catch (e) { runMsg("Couldn't talk to the Arduino. Reconnect it.", true); } } }
@@ -575,8 +626,8 @@ details.more h3 { margin: 22px 0 8px; }
   $("moreBox").addEventListener("toggle", drawAll);
   $("clearBtn").addEventListener("click", () => {
     const b = $("clearBtn");
-    if (!b.dataset.armed) { b.dataset.armed = "1"; b.textContent = "Click again to clear"; setTimeout(() => { delete b.dataset.armed; b.textContent = "Clear"; }, 3000); return; }
-    delete b.dataset.armed; b.textContent = "Clear";
+    if (!b.dataset.armed) { b.dataset.armed = "1"; b.textContent = "Click again to clear"; setTimeout(() => { delete b.dataset.armed; b.textContent = "Clear this muscle"; }, 3000); return; }
+    delete b.dataset.armed; b.textContent = "Clear this muscle";
     $("raw").value = ""; isExample = false; $("exampleTag").hidden = true; update(); $("raw").focus();
   });
   hover("c1");
@@ -585,9 +636,10 @@ details.more h3 { margin: 22px 0 8px; }
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(drawAll);
   let saved = null;
   try { saved = JSON.parse(localStorage.getItem(SAVE)); } catch (e) {}
-  if (saved) { $("mname").value = saved.name || ""; }
-  if (saved && saved.raw) { $("raw").value = saved.raw; isExample = false; $("exampleTag").hidden = true; }
-  else { $("raw").value = ""; }
+  if (saved && Array.isArray(saved.muscles) && saved.muscles.length) { muscles = saved.muscles.map(m => ({ name: m.name || "", raw: m.raw || "" })); active = Math.min(Math.max(+saved.active || 0, 0), muscles.length - 1); }
+  else if (saved) muscles = [{ name: saved.name || "Muscle 1", raw: saved.raw || "" }];
+  $("raw").value = muscles[active].raw; $("mname").value = muscles[active].name;
+  refreshSel();
   update();
 })();
 </script>
