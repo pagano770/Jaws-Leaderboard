@@ -44,7 +44,7 @@ const float P_GAIN   = 1.000;
 const float P_OFFSET = 0.000;
 
 // ---------- recording ----------
-const unsigned long REC_MS   = 250;   // one STEP point every 0.25 s while recording
+const unsigned long REC_MS   = 100;   // one STEP point every 0.1 s while recording (the HX711 only makes ~10 readings/s, so this is as fast as it can go)
 const float MIN_PSI          = 0.3;   // ignore points below this (muscle not pressurized yet)
 const float FORCE_LIMIT_N    = 40.0;  // 5 kg load cell: stop above this. Use 90 for a 10 kg cell.
 const float PSI_LIMIT        = 60.0;  // stop above this pressure
@@ -66,7 +66,7 @@ bool live = false;
 bool recording = false;
 unsigned long lastSample = 0, recStart = 0, lastGoodForce = 0;
 int missed = 0;   // load cell readings skipped during this recording
-// running sums for the current 0.25 s recording window
+// running sums for the current recording window (REC_MS long)
 float wP = 0, wP2 = 0, wF = 0, wF2 = 0; int wN = 0;
 // summary of the current recording
 int recPoints = 0; float recMaxP = 0, recMaxF = 0;
@@ -137,7 +137,7 @@ void stopRecording(const __FlashStringHelper *why) {
   if (recPoints < 5 && !why) Serial.println(F("# Few points: was the muscle pressurized above 0.3 psi?"));
 }
 
-// called every loop while recording: sample ~10x per window, print one averaged point per window
+// called every loop while recording: print one point per REC_MS window (averaging whatever readings fell in it)
 void recordTick() {
   float p = readPsi(), f = readForceN();
   if (isnan(f)) {
