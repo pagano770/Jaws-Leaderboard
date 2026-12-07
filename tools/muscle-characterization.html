@@ -210,11 +210,6 @@ details.more h3 { margin: 22px 0 8px; }
     <h3>Settings</h3>
     <div class="moregrid">
       <div>
-        <div class="row"><label for="D0">Contracted diameter D (mm)</label><input type="number" id="D0" value="38.1" step="0.1"></div>
-        <div class="row"><label for="thetaIn">Braid angle θ (deg)</label><input type="number" id="thetaIn" step="0.1" placeholder="given in lab"></div>
-        <p class="hint">Only used for the efficiency number. Contracted diameter: 1.5 in = 38.1 mm. The braid angle is given in lab.</p>
-      </div>
-      <div>
         <label class="check"><input type="checkbox" id="offset" checked><span>Allow a threshold pressure<small>Adds c₀ so force can start above zero pressure.</small></span></label>
         <label class="check"><input type="checkbox" id="fitLine" checked><span>Show line of best fit</span></label>
         <div class="row"><label for="unit">Pressure axis</label><select id="unit"><option value="psi" selected>psi</option><option value="kpa">kPa</option></select></div>
@@ -224,7 +219,6 @@ details.more h3 { margin: 22px 0 8px; }
     <h3>Extra numbers</h3>
     <div class="stats two">
       <div class="panel stat"><div class="k">RMSE (typical miss)</div><div class="v" id="sRM">–</div><div class="sub" id="sRMs"></div></div>
-      <div class="panel stat"><div class="k">Efficiency c₁ ÷ ideal</div><div class="v" id="sEf">–</div><div class="sub" id="sEfs"></div></div>
     </div>
     <p class="hint" id="eqNote" style="margin:8px 0 0"></p>
 
@@ -319,9 +313,6 @@ details.more h3 { margin: 22px 0 8px; }
   // ---------- update ----------
   function update() {
     const pts = parse($("raw").value);
-    const D0 = +$("D0").value || 0, thDeg = parseFloat($("thetaIn").value);
-    const th = thDeg * Math.PI / 180;
-    const c1Ideal = isFinite(th) ? Math.PI * D0 * D0 / 4 * (3 * Math.cos(th) ** 2 - 1) * 1e-3 : NaN; // N per kPa
     const useOff = $("offset").checked, psiAxis = $("unit").value === "psi";
     const st = $("status");
 
@@ -329,7 +320,7 @@ details.more h3 { margin: 22px 0 8px; }
       plots = {};
       st.className = "status err";
       st.textContent = $("raw").value.trim() ? "Not enough readings found. Paste the STEP lines from the Serial Monitor." : "Paste STEP lines to draw the graph.";
-      ["sC1", "sC2", "sR2", "sRM", "sEf"].forEach(id => $(id).textContent = "–");
+      ["sC1", "sC2", "sR2", "sRM"].forEach(id => $(id).textContent = "–");
       ["th", "tb", "calc", "allRows", "legend1"].forEach(id => $(id).innerHTML = "");
       $("eq").textContent = "–"; $("eqNote").textContent = "";
       FIT = null; updatePredict(); persist();
@@ -345,7 +336,6 @@ details.more h3 { margin: 22px 0 8px; }
     const Fm = mean(pts.map(p => p.F));
     const ssr = res.reduce((s, r) => s + r * r, 0), sst = pts.reduce((s, p) => s + (p.F - Fm) ** 2, 0);
     const R2 = sst > 0 ? 1 - ssr / sst : 0, rmse = Math.sqrt(ssr / pts.length);
-    const eff = c1Ideal > 0 ? c1 / c1Ideal : NaN;
     const maxF = Math.max(...pts.map(p => p.F)), maxPsi = Math.max(...pts.map(p => p.psi));
     FIT = { c1, c2: 0, c0, L0: 114, R2, n: pts.length, maxPsi, example: isExample };
 
@@ -358,8 +348,6 @@ details.more h3 { margin: 22px 0 8px; }
     $("sR2s").innerHTML = "1 = perfectly straight · need ≥ 0.90: <span class='gate " + (R2 >= 0.9 ? "ok'>✓ passes" : "no'>✗ below") + "</span>";
     $("sRM").innerHTML = f(rmse, 2) + "<small>N</small>";
     $("sRMs").textContent = pts.length + " readings";
-    $("sEf").innerHTML = isFinite(eff) ? f(eff * 100, 0) + "<small>%</small>" : "–";
-    $("sEfs").textContent = isFinite(eff) ? "ideal c₁ = " + f(c1Ideal * KPA, 3) + " N/psi" : "enter D and the braid angle";
 
     const offTxt = useOff ? (c0 >= 0 ? " + " : " − ") + f(Math.abs(c0), 2) : "";
     $("eq").textContent = "F [N] = " + f(c1 * KPA, 3) + " · P [psi]" + offTxt;
@@ -397,11 +385,7 @@ details.more h3 { margin: 22px 0 8px; }
       "<li><span>Least squares on all " + n + " rows (the same as this MATLAB)</span><code>X = [P" + (useOff ? ", ones(size(P))" : "") + "]; c = X \\ F;</code></li>" +
       "<li><span>Result</span><code>c₁ = " + f(c1, 4) + " N/kPa = " + f(c1 * KPA, 3) + " N/psi" + (useOff ? ", c₀ = " + f(c0, 2) + " N" : "") + "</code></li>" +
       "<li><span>R² = 1 − Σ(F − F̂)² ÷ Σ(F − F̄)²</span><code>1 − " + f(ssr, 1) + " ÷ " + f(sst, 1) + " = " + f(R2, 3) + "</code></li>" +
-      "<li><span>RMSE = √( Σ(F − F̂)² ÷ n )</span><code>√( " + f(ssr, 1) + " ÷ " + n + " ) = " + f(rmse, 2) + " N</code></li></ol></div>" +
-      "<div class='card'><h3>Ideal muscle and efficiency</h3><ol>" +
-      "<li><span>Braid angle θ (given in lab), contracted diameter D</span><code>θ = " + (isFinite(thDeg) ? f(thDeg, 1) + "°" : "–") + ", D = " + f(D0, 1) + " mm</code></li>" +
-      "<li><span>Ideal c₁ = πD²/4 · (3cos²θ − 1), mm²·kPa → N (× 0.001)</span><code>" + f(Math.PI * D0 * D0 / 4, 1) + " × " + (isFinite(th) ? f(3 * Math.cos(th) ** 2 - 1, 3) : "–") + " × 0.001 = " + (isFinite(c1Ideal) ? f(c1Ideal, 4) : "–") + " N/kPa</code></li>" +
-      "<li><span>Efficiency = fitted c₁ ÷ ideal c₁</span><code>" + f(c1, 4) + " ÷ " + (isFinite(c1Ideal) ? f(c1Ideal, 4) : "–") + " = " + (isFinite(eff) ? f(eff * 100, 0) + "%" : "–") + "</code></li>" +
+      "<li><span>RMSE = √( Σ(F − F̂)² ÷ n )</span><code>√( " + f(ssr, 1) + " ÷ " + n + " ) = " + f(rmse, 2) + " N</code></li>" +
       "<li><span>Pressure conversion</span><code>kPa = psi × 6.895</code></li></ol></div>";
 
     // all-points table
@@ -410,8 +394,7 @@ details.more h3 { margin: 22px 0 8px; }
     // legend
     $("legend1").innerHTML = info.map(x => "<span>" + shapeSvg(SHAPES[x.i % 5], colorFor(x.i), true) + "Trial " + x.t + "</span>").join("") +
       "<span>" + shapeSvg("circle", cssv("--muted"), false) + "falling pressure</span>" +
-      ($("fitLine").checked ? "<span><svg width='20' height='12'><line x1='0' y1='6' x2='20' y2='6' stroke='" + cssv("--muted") + "' stroke-width='2'/></svg>line of best fit</span>" : "") +
-      (false ? "<span><svg width='20' height='12'><line x1='0' y1='6' x2='20' y2='6' stroke='" + cssv("--muted") + "' stroke-width='1.5' stroke-dasharray='4 3'/></svg>ideal</span>" : "");
+      ($("fitLine").checked ? "<span><svg width='20' height='12'><line x1='0' y1='6' x2='20' y2='6' stroke='" + cssv("--muted") + "' stroke-width='2'/></svg>line of best fit</span>" : "");
 
     const xs = p => psiAxis ? p.psi : p.P;
     const Pmax = Math.max(...pts.map(p => p.P));
@@ -421,7 +404,6 @@ details.more h3 { margin: 22px 0 8px; }
       points: pts.map(p => ({ x: xs(p), y: p.F, ci: ci(p), hollow: p.dir === "down",
         tip: "<b>Trial " + p.trial + "</b> · " + (p.dir === "up" ? "rising" : "falling") + "<br>" + f(p.psi, 2) + " psi → " + f(p.F, 2) + " N<br>line " + f(pred(p), 2) + " N" })),
       lines: ($("fitLine").checked ? [{ pts: [[P1, P1 * c1 + c0], [Pmax, Pmax * c1 + c0]].map(q => [psiAxis ? q[0] / KPA : q[0], q[1]]), label: "fit" }] : [])
-        .concat(false ? [{ pts: [[0, 0], [Pmax, Pmax * c1Ideal]].map(q => [psiAxis ? q[0] / KPA : q[0], q[1]]), dash: true, label: "ideal" }] : [])
     };
     const mx = Math.max(...pts.map(p => Math.max(p.F, pred(p)))) * 1.08;
     plots.c2 = {
@@ -462,7 +444,7 @@ details.more h3 { margin: 22px 0 8px; }
   }
   function updateModelCode() { const m = modelObj(); $("modelCode").value = m ? "JAWSMODEL:" + JSON.stringify(m) : ""; }
   function persist() {
-    try { localStorage.setItem(SAVE, JSON.stringify({ raw: isExample ? null : $("raw").value, D0: $("D0").value, theta: $("thetaIn").value, name: $("mname").value, offset: $("offset").checked })); } catch (e) {}
+    try { localStorage.setItem(SAVE, JSON.stringify({ raw: isExample ? null : $("raw").value, name: $("mname").value, offset: $("offset").checked })); } catch (e) {}
   }
   const say = (msg, err) => { $("modelStatus").className = "status" + (err ? " err" : ""); $("modelStatus").textContent = msg; };
   $("saveModel").addEventListener("click", () => {
@@ -698,7 +680,6 @@ details.more h3 { margin: 22px 0 8px; }
   // ---------- wiring ----------
   let timer; const later = () => { clearTimeout(timer); timer = setTimeout(update, 120); };
   $("raw").addEventListener("input", () => { if (isExample) { isExample = false; $("exampleTag").hidden = true; } later(); });
-  ["D0", "thetaIn"].forEach(id => $(id).addEventListener("input", later));
   ["offset", "fitLine", "unit"].forEach(id => $(id).addEventListener("change", update));
   $("moreBox").addEventListener("toggle", drawAll);
   $("clearBtn").addEventListener("click", () => {
@@ -713,7 +694,7 @@ details.more h3 { margin: 22px 0 8px; }
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(drawAll);
   let saved = null;
   try { saved = JSON.parse(localStorage.getItem(SAVE)); } catch (e) {}
-  if (saved) { if (saved.theta) $("thetaIn").value = saved.theta; ["D0"].forEach(k => { if (saved[k]) $(k).value = saved[k]; }); $("mname").value = saved.name || ""; $("offset").checked = saved.offset !== false; }
+  if (saved) { $("mname").value = saved.name || ""; $("offset").checked = saved.offset !== false; }
   if (saved && saved.raw) { $("raw").value = saved.raw; isExample = false; $("exampleTag").hidden = true; }
   else { $("raw").value = ""; }
   update();
