@@ -49,7 +49,7 @@ At each station:
 2. With the jaw unloaded, click **Connect sensor** and pick the Arduino's port. The board restarts and zeroes itself.
 3. **First time only:** open **Calibrate this rig**, press **Zero**, rest a known mass (e.g., a 500 g weight) on the load cell, type its mass in grams, and press **Calibrate**. The Arduino saves this permanently.
 4. Optionally type a team name and click out of the box to save it.
-5. Pick the generic jaw orientation (A–G), or the human or cat jaw, being tested, and enter your team's calculated force for it.
+5. Pick the setup being tested (1 to 7, where the muscles sit on the rails) and enter your team's calculated force for it.
 6. Squeeze. Any squeeze that goes above the threshold (default 2 N) saves its peak automatically. Use **Pause saving** for practice or setup, and **Delete** to remove a bad reading.
 
 Only one program can use the serial port at a time, so close the Arduino Serial Monitor before connecting.
@@ -58,7 +58,7 @@ Only one program can use the serial port at a time, so close the Arduino Serial 
 
 - **Separate class periods:** add `?class=s3` to both links (e.g., `…/?class=s3` and `…/?class=s3&station`). Each period gets its own board.
 - **Admin view:** `…/?admin=1` adds delete buttons to the "Latest squeezes" feed and a button to clear the whole class, including team names.
-- **Teams:** there are 10 team slots. Teams pick a slot and can rename themselves on the station page; the new name shows everywhere. Teams with no squeezes don't appear on the scoreboard, so unused slots stay hidden. To change the default slot names, generic jaw orientations or the fixed jaws (human, cat), edit `teams`, `orientations` and `altJaws` in the `CONFIG` block at the top of `index.html`.
+- **Teams:** there are 10 team slots. Teams pick a slot and can rename themselves on the station page; the new name shows everywhere. Teams with no squeezes don't appear on the scoreboard, so unused slots stay hidden. To change the default slot names, the setup numbers, or the fixed jaws (human, cat), edit `teams`, `orientations` and `altJaws` in the `CONFIG` block at the top of `index.html`.
 - **Demo mode:** leave `firebase: null`. The page fills itself with six fake teams and fake forces, adds a new simulated squeeze every few seconds (untick **Simulate live squeezes** to stop), and the station page gets a **Simulate a squeeze** button that runs a fake squeeze through the real detection code. Data stays in that browser only. **Reset demo data** starts over.
 - **Switching views:** the link at the top right flips between scoreboard and station. You can also add `#station` to the end of the address.
 
