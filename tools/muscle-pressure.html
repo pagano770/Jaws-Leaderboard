@@ -169,6 +169,15 @@ code, kbd, pre, textarea, input, select, button { font-family: var(--font-body);
     <div class="msg" id="runMsg"></div>
   </section>
 
+  <section class="panel" id="muscleBox">
+    <div class="buttons" id="muscleBar" style="align-items:center">
+      <label for="muscleSel"><b>Muscle</b></label><select id="muscleSel" aria-label="Choose muscle"></select>
+      <input type="text" id="mname" maxlength="30" placeholder="Name, e.g. Muscle 1" style="max-width:200px" aria-label="Muscle name">
+      <button type="button" id="addMuscle">Add muscle</button><button type="button" id="delMuscle">Delete muscle</button>
+    </div>
+    <p class="note" style="margin:8px 0 0">Each muscle keeps its own tests. Add a muscle before testing a new one, so you don't have to clear anything.</p>
+  </section>
+
   <section class="panel chart-panel">
     <span class="example-tag" id="exampleTag" hidden></span>
     <input class="title-input" id="graphTitle" value="Muscle pressure during inflation" aria-label="Graph title">
@@ -191,6 +200,11 @@ code, kbd, pre, textarea, input, select, button { font-family: var(--font-body);
       </table>
     </div>
     <p class="note" id="leakNote" hidden>Only meaningful when the air line is pinched shut after filling.</p>
+  </section>
+
+  <section class="panel tests-panel" id="allMuscles" hidden>
+    <h2>All muscles</h2>
+    <div class="table-scroll"><table><thead><tr><th>Muscle</th><th>Tests</th><th>Peak (psi)</th><th>τ (s)</th></tr></thead><tbody id="amBody"></tbody></table></div>
   </section>
 
   <details class="panel tests-panel" id="calcPanel" hidden>
@@ -368,7 +382,7 @@ code, kbd, pre, textarea, input, select, button { font-family: var(--font-body);
         ? "No pressure numbers found. Paste the line that starts with DATA from the Serial Monitor."
         : "Paste a DATA line to draw the graph.";
       ["A", "B", "C", "D"].forEach(id => $("s" + id).textContent = "–");
-      draw();
+      draw(); persist();
       return;
     }
 
@@ -471,7 +485,43 @@ code, kbd, pre, textarea, input, select, button { font-family: var(--font-body);
     statusEl.className = "status";
     statusEl.textContent = (n > 1 ? "Averaged " + n + " tests" : "Graphed 1 test") +
       (mode === "peak" ? ", lined up at the peak." : mode === "push" ? ", lined up at the push." : ".");
-    draw();
+    draw(); persist();
+  }
+
+  // ---------- several muscles, each with its own tests ----------
+  const SAVE = "jaws-leak-muscles-v1";
+  let muscles = [{ name: "Muscle 1", raw: "" }], active = 0;
+  const mlabel = (m, i) => (m.name || "").trim() || "Muscle " + (i + 1);
+  function refreshSel() {
+    const sel = $("muscleSel"); sel.innerHTML = "";
+    muscles.forEach((m, i) => { const o = document.createElement("option"); o.value = i; o.textContent = mlabel(m, i); sel.appendChild(o); });
+    sel.value = active;
+  }
+  function renderSummary() {
+    $("allMuscles").hidden = muscles.length < 2;
+    $("amBody").innerHTML = muscles.map((m, i) => {
+      const tests = parse(m.raw || "").map(prep);
+      let pk = "–", tau = "–";
+      if (tests.length) {
+        pk = fmt(mean(tests.map(t => peakOf(t)[1])), 2);
+        const w = Math.min(...tests.map(t => { const l = lineUp(t, "peak").filter(p => p[0] >= -1e-9); return l[l.length - 1][0]; }));
+        const taus = tests.map(t => { const e = expfit(lineUp(t, "peak").filter(p => p[0] >= -1e-9 && p[0] <= w + 1e-9)); return e ? e.tau : NaN; });
+        const ok = taus.filter(isFinite);
+        tau = ok.length === taus.length ? fmt(mean(ok), 1) : (ok.length ? fmt(mean(ok), 1) : "no leak");
+      }
+      return "<tr><td>" + mlabel(m, i).replace(/</g, "&lt;") + (i === active ? " (shown above)" : "") + "</td><td class=\"num\">" + tests.length + "</td><td class=\"num\">" + pk + "</td><td class=\"num\">" + tau + "</td></tr>";
+    }).join("");
+  }
+  function persist() {
+    muscles[active].raw = raw.value; muscles[active].name = $("mname").value;
+    try { localStorage.setItem(SAVE, JSON.stringify({ muscles, active })); } catch (e) {}
+    refreshSel(); renderSummary();
+  }
+  function switchTo(i) {
+    persist(); active = i;
+    raw.value = muscles[i].raw || ""; $("mname").value = muscles[i].name || "";
+    isExample = false; exampleTag.hidden = true;
+    serSetUI(); update();
   }
 
   // ---------- drawing ----------
@@ -636,6 +686,7 @@ code, kbd, pre, textarea, input, select, button { font-family: var(--font-body);
     $("leakBtn").disabled = !on;
     $("leakBtn").textContent = ser.leak ? "Stop early" : "Start leak test";
     $("leakBtn").classList.toggle("rec", ser.leak);
+    ["muscleSel", "addMuscle", "delMuscle"].forEach(id => $(id).disabled = ser.leak);
     if (!on) $("livePsi").innerHTML = "–<small>psi</small>";
   }
   async function serSend(cmd) { if (ser.writer) { try { await ser.writer.write(cmd + "\n"); } catch (e) { runMsg("Couldn't talk to the Arduino. Reconnect it.", true); } } }
@@ -722,6 +773,18 @@ code, kbd, pre, textarea, input, select, button { font-family: var(--font-body);
   });
   [zero, alignMode, pct, fitOn, tauOn].forEach(el => el.addEventListener("change", update));
   interval.addEventListener("input", scheduled);
+  $("mname").addEventListener("input", persist);
+  $("muscleSel").addEventListener("change", e => switchTo(+e.target.value));
+  $("addMuscle").addEventListener("click", () => { persist(); muscles.push({ name: "Muscle " + (muscles.length + 1), raw: "" }); switchTo(muscles.length - 1); $("mname").select(); });
+  $("delMuscle").addEventListener("click", () => {
+    const b = $("delMuscle");
+    if (muscles.length < 2) { statusEl.className = "status err"; statusEl.textContent = "You only have one muscle. Use Clear to empty it."; return; }
+    if (!b.dataset.armed) { b.dataset.armed = "1"; b.textContent = "Click again to delete"; setTimeout(() => { delete b.dataset.armed; b.textContent = "Delete muscle"; }, 3000); return; }
+    delete b.dataset.armed; b.textContent = "Delete muscle";
+    muscles.splice(active, 1); active = Math.min(active, muscles.length - 1);
+    raw.value = muscles[active].raw || ""; $("mname").value = muscles[active].name || "";
+    serSetUI(); update();
+  });
   $("clearBtn").addEventListener("click", () => {
     raw.value = ""; isExample = false; exampleTag.hidden = true; update(); raw.focus();
   });
@@ -731,6 +794,11 @@ code, kbd, pre, textarea, input, select, button { font-family: var(--font-body);
   new MutationObserver(draw).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(draw);
 
+  let saved = null;
+  try { saved = JSON.parse(localStorage.getItem(SAVE)); } catch (e) {}
+  if (saved && Array.isArray(saved.muscles) && saved.muscles.length) { muscles = saved.muscles.map(m => ({ name: m.name || "", raw: m.raw || "" })); active = Math.min(Math.max(+saved.active || 0, 0), muscles.length - 1); }
+  raw.value = muscles[active].raw; $("mname").value = muscles[active].name;
+  refreshSel();
   update();
 })();
 </script>
