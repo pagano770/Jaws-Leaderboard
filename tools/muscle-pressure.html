@@ -444,10 +444,11 @@ code, kbd, pre, textarea, input, select, button { font-family: var(--font-body);
     setStat("D", "Decay time constant τ", tauOk.length === n ? pm(taus, 1, "s", n) : (tauOk.length ? pm(tauOk, 1, "s", tauOk.length) : "no leak"));
 
     // table
-    $("testsHead").innerHTML = "<tr><th>Test</th><th>Peak (psi)</th><th>τ (s)</th><th>Leak rate (psi/s)</th></tr>";
+    $("testsHead").innerHTML = "<tr><th>Test</th><th>Peak (psi)</th><th>τ (s)</th><th>Leak rate (psi/s)</th><th></th></tr>";
+    const canDel = /^\s*(?:\d{1,2}:\d{2}:\d{2}(?:\.\d+)?\s*->\s*)?DATA,/im.test(raw.value);
     const rows = lined.map((t, i) =>
-      "<tr><td>Test " + (i + 1) + "</td><td class=\"num\">" + fmt(pv[i], 2) + "</td><td class=\"num\">" + fmtTau(taus[i]) + "</td><td class=\"num\">" + fmt(fitRate[i], 3) + "</td></tr>").join("");
-    const avgRow = n > 1 ? "<tr class=\"avg\"><td>Average ± SD</td><td class=\"num\">" + fmt(mean(pv), 2) + " ± " + fmt(sd(pv), 2) + "</td><td class=\"num\">" + (tauOk.length === n ? fmt(mean(taus), 1) + " ± " + fmt(sd(taus), 1) : "–") + "</td><td class=\"num\">" + fmt(mean(fitRate), 3) + " ± " + fmt(sd(fitRate), 3) + "</td></tr>" : "";
+      "<tr><td>Test " + (i + 1) + "</td><td class=\"num\">" + fmt(pv[i], 2) + "</td><td class=\"num\">" + fmtTau(taus[i]) + "</td><td class=\"num\">" + fmt(fitRate[i], 3) + "</td><td>" + (canDel ? "<button type=\"button\" class=\"delTest\" data-i=\"" + i + "\">Delete</button>" : "") + "</td></tr>").join("");
+    const avgRow = n > 1 ? "<tr class=\"avg\"><td>Average ± SD</td><td class=\"num\">" + fmt(mean(pv), 2) + " ± " + fmt(sd(pv), 2) + "</td><td class=\"num\">" + (tauOk.length === n ? fmt(mean(taus), 1) + " ± " + fmt(sd(taus), 1) : "–") + "</td><td class=\"num\">" + fmt(mean(fitRate), 3) + " ± " + fmt(sd(fitRate), 3) + "</td><td></td></tr>" : "";
     $("testsBody").innerHTML = rows + avgRow;
     $("leakNote").hidden = false;
     $("testsPanel").hidden = false;
@@ -774,6 +775,19 @@ code, kbd, pre, textarea, input, select, button { font-family: var(--font-body);
   [zero, alignMode, pct, fitOn, tauOn].forEach(el => el.addEventListener("change", update));
   interval.addEventListener("input", scheduled);
   $("mname").addEventListener("input", persist);
+  // delete one test: remove its DATA line from the box
+  $("testsBody").addEventListener("click", e => {
+    const b = e.target.closest(".delTest"); if (!b) return;
+    if (!b.dataset.armed) { b.dataset.armed = "1"; b.textContent = "Sure?"; setTimeout(() => { if (b.isConnected) { delete b.dataset.armed; b.textContent = "Delete"; } }, 3000); return; }
+    const want = +b.dataset.i, lines = raw.value.split(/\r?\n/); let k = -1;
+    for (let j = 0; j < lines.length; j++) {
+      const m = lines[j].trim().replace(/^\d{1,2}:\d{2}:\d{2}(?:\.\d+)?\s*->\s*/, "").match(/^DATA,\s*(\d*\.?\d+)\s*,(.*)$/i);
+      if (!m) continue;
+      const n = m[2].split(",").filter(v => !isNaN(parseFloat(v))).length;
+      if (n > 1 && ++k === want) { lines.splice(j, 1); break; }
+    }
+    raw.value = lines.join("\n"); update();
+  });
   $("muscleSel").addEventListener("change", e => switchTo(+e.target.value));
   $("addMuscle").addEventListener("click", () => { persist(); muscles.push({ name: "Muscle " + (muscles.length + 1), raw: "" }); switchTo(muscles.length - 1); $("mname").select(); });
   $("delMuscle").addEventListener("click", () => {
