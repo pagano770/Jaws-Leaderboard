@@ -3,7 +3,7 @@
 There are three parts. Each Arduino reads its load cell and sends force in newtons over USB. Each team's laptop runs the **team station** page in Chrome, which spots each squeeze and saves its peak. Everyone else watches the **scoreboard** page, which updates live from a free Firebase database.
 
 ```
-Load cell → HX711 → Uno R3 ──USB──> Team laptop (Chrome, station page) ──> Firebase ──> Projector + phones (scoreboard)
+Load cell → HX711 → Uno R3 ──USB──> Team laptop (Chrome, station page) ──> Firebase ──> Projector (scoreboard)
 ```
 
 ## 1. Arduino rigs (repeat for all five)
@@ -23,7 +23,7 @@ Calibration happens from the webpage (step 4), so every rig runs the identical s
 4. Go to **Project settings → General → Your apps**, add a Web app (the `</>` icon) and copy the `firebaseConfig` object.
 5. In `index.html`, near the top, replace `firebase: null` with that config. Make sure it includes `databaseURL`. If it's missing, copy the URL shown at the top of the Realtime Database page.
 
-The free plan allows 100 devices connected at once, which is plenty for five stations, a projector and a class of phones.
+The free plan allows 100 devices connected at once, which is plenty for five stations and a projector.
 
 **About security:** the web config is not a secret, and anyone with the link can add squeezes. The rules only allow well-formed force data. For a class this is usually fine, and you can delete bad entries from the admin view (step 5).
 
@@ -40,7 +40,6 @@ Web Serial requires HTTPS, and GitHub Pages provides it automatically.
 | Who | Opens |
 |---|---|
 | Projector | `https://…/` (scoreboard) |
-| Students' phones | same link |
 | Each team laptop (Chrome or Edge) | `https://…/?station` |
 
 At each station:

@@ -81,6 +81,6 @@ Until the Firebase settings are added, the page works but results stay on the co
 ## Requirements
 
 - **Team stations:** Chrome or Edge on a laptop or desktop (needed to read the sensor over USB)
-- **Scoreboard:** any modern browser, including phones
+- **Scoreboard:** any modern browser
 - **Jaw force calculator:** any modern browser
 - **Arduino library:** "HX711 Arduino Library" by Bogdan Necula
