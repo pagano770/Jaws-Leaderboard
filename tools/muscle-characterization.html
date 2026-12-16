@@ -203,6 +203,8 @@ details.more h3 { margin: 22px 0 8px; }
   <section class="panel" id="export">
     <h2>3. Save for the jaw calculator</h2>
     <div class="buttons"><button type="button" class="primary" id="saveModel">Save this muscle for the jaw calculator</button><span class="status" id="modelStatus"></span></div>
+    <div class="buttons" style="margin-top:10px"><button type="button" id="copySheets">Copy all muscles for Google Sheets or Excel</button><span class="status" id="copyStatus"></span></div>
+    <p class="hint">Copies every muscle's readings with one pressure column and one force column per muscle. Paste into cell A1, select the columns, then Insert &rarr; Chart &rarr; Scatter chart to graph the muscles together.</p>
   </section>
 
   <details class="panel more" id="moreBox">
@@ -389,6 +391,29 @@ details.more h3 { margin: 22px 0 8px; }
     if (!m) return say("Paste test data first.", true);
     try { localStorage.setItem(MODEL, JSON.stringify(m)); say("Saved \"" + m.name + "\". Open the jaw calculator and pick \"Measured muscle model\"." + (m.example ? " (This is the example data.)" : "")); }
     catch (e) { say("This browser blocked saving. Use Copy model code instead.", true); }
+  });
+  // copy every muscle as tab-separated columns: pressure, then one force column per muscle
+  function sheetText() {
+    const rows = [["Pressure (psi)"].concat(muscles.map((m, i) => label(m, i) + " force (N)"))];
+    muscles.forEach((m, i) => parse(m.raw || "").forEach(p => {
+      const r = [f(p.psi, 3)].concat(muscles.map(() => ""));
+      r[i + 1] = f(p.F, 3);
+      rows.push(r);
+    }));
+    return rows.length > 1 ? rows.map(r => r.join("\t")).join("\n") : "";
+  }
+  const copyMsg = (msg, err) => { $("copyStatus").className = "status" + (err ? " err" : ""); $("copyStatus").textContent = msg; };
+  $("copySheets").addEventListener("click", async () => {
+    persist();
+    const t = sheetText();
+    if (!t) return copyMsg("No readings to copy yet.", true);
+    const n = t.split("\n").length - 1;
+    try { await navigator.clipboard.writeText(t); copyMsg("Copied " + n + " readings from " + muscles.length + " muscle" + (muscles.length > 1 ? "s" : "") + ". Paste into cell A1."); }
+    catch (e) {
+      const ta = document.createElement("textarea"); ta.value = t; document.body.appendChild(ta); ta.select();
+      const ok = document.execCommand("copy"); ta.remove();
+      ok ? copyMsg("Copied " + n + " readings. Paste into cell A1.") : copyMsg("This browser blocked copying.", true);
+    }
   });
   $("mname").addEventListener("input", persist);
   $("muscleSel").addEventListener("change", e => switchTo(+e.target.value));
